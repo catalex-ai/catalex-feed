@@ -28,6 +28,7 @@
   <symbol id="i-feed" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
   <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-status" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
@@ -64,6 +65,7 @@
     <button data-tab="feed" aria-current="page"><svg><use href="#i-feed"/></svg>Feed</button>
     <button data-tab="saved"><svg><use href="#i-save"/></svg>Saved</button>
     <button data-tab="follow"><svg><use href="#i-follow"/></svg>Follow</button>
+    <button data-tab="status"><svg><use href="#i-status"/></svg>Status</button>
     <span class="grow"></span>
     <button class="who" data-act="profile" aria-label="Switch reader"><span class="avatar" data-me></span><span data-me-name></span></button>
   </nav>
@@ -96,6 +98,8 @@
         <div class="list" id="followList"></div>
         <button class="more glass needs-net" data-act="followmore" aria-label="Find 20 more people to follow"><svg><use href="#i-plus"/></svg><span>Find more</span></button>
       </section>
+
+      <section class="view" id="status" aria-label="Status"><div class="list" id="statusList" aria-live="polite"></div></section>
     </main>
   </div>
 
@@ -103,6 +107,7 @@
     <button class="ic" data-tab="feed" aria-label="Feed" aria-current="page"><svg><use href="#i-feed"/></svg></button>
     <button class="ic" data-tab="saved" aria-label="Saved"><svg><use href="#i-save"/></svg></button>
     <button class="ic" data-tab="follow" aria-label="Follow"><svg><use href="#i-follow"/></svg></button>
+    <button class="ic" data-tab="status" aria-label="Status"><svg><use href="#i-status"/></svg></button>
   </nav>
 </div>
 

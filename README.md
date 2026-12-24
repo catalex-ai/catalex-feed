@@ -68,12 +68,26 @@ Open the link, add your name and tap **Start research**. Your feed stays empty u
 
 Claude Code asks before it runs a command or opens a site. Say yes to the `./feed` and `scripts/browser` ones and it'll carry on.
 
-It works straight away with RSS, GitHub trending and the web. A short test run on a new setup, with no accounts, made 26 cards in 13 minutes. These are optional:
+It works straight away with RSS, GitHub trending and the web. A short test run on a new setup, with no accounts, made 26 cards in 13 minutes.
+
+### Add X, Instagram, Reddit and Substack
+
+These need an account each, so make spare ones first. Then run:
+
+```sh
+./feed login
+```
+
+Chrome opens and takes you through the sites one by one. Sign in to each as usual, or press Enter in the terminal to skip it. At the end it lists what's signed in, and the next research run uses those accounts. You can run it again at any time: it only asks about sites that aren't signed in. For just one, name it: `./feed login x`.
+
+The **Status** tab in the app shows each account, when you last signed in, and when research last fetched from it and used it. A red dot means an account needs you. On the Mac you can sign in from there too.
+
+### Optional extras
 
 | To get | Do this |
 |---|---|
 | The feed on your phone | Set up Tailscale: [docs/phone.md](docs/phone.md) |
-| X, LinkedIn, Instagram, Reddit and Substack | Sign in with spare accounts: [docs/research-accounts.md](docs/research-accounts.md) |
+| X, LinkedIn, Instagram, Reddit and Substack | Run `./feed login` and sign in with spare accounts: [docs/research-accounts.md](docs/research-accounts.md) |
 | Reel transcripts and voice notes | `brew install yt-dlp ffmpeg` and `uv tool install --python 3.13 mlx-whisper` (Apple silicon) |
 | Drafts that sound like you | Fill in `voice.md` in your data folder |
 
@@ -169,7 +183,7 @@ To run the tests:
 
 ```sh
 python3 -m unittest discover tests
-(cd scripts/browser && node --test test/)
+(cd scripts/browser && node --test test/*.test.mjs)
 ```
 
 ## License

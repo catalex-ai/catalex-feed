@@ -48,7 +48,7 @@ Spawn each one with the **Agent tool** as `subagent_type: "general-purpose"` wit
 
 **No Agent tool?** (dig and follow jobs don't get it, and it can fail.) Then do the agents' work yourself, one after another: read the agent's file and follow it. Record it with `./feed research run --day D --note "no Agent tool: rounds ran in sequence"`. The run is slower but the same.
 
-**Who's here.** From the phone (`FEED_UNATTENDED`, or the prompt says nobody is at the terminal), never wait for an answer: if a site is signed out, stop using that platform, note it, and go on with the rest. In a session with a person, tell them the login command (`node scripts/browser/research.mjs login <platform>`) and wait.
+**Who's here.** From the phone (`FEED_UNATTENDED`, or the prompt says nobody is at the terminal), never wait for an answer: if a site is signed out, stop using that platform, note it, and go on with the rest. In a session with a person, tell them the login command (`./feed login <platform>`) and wait.
 
 ## The full run
 

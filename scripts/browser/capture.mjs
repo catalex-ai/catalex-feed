@@ -20,8 +20,9 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
-import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut } from "./lock.mjs";
-import { SITES, parseCount, rateLimitSignal, replyLikes, trendTag, median, igCode } from "./sites.mjs";
+import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut, offPlatforms } from "./lock.mjs";
+import { signedInAnywhere, recordAccount } from "./accounts.mjs";
+import { SITES, parseCount, rateLimitSignal, replyLikes, trendTag, median, igCode, xPostTime, xNewsUrl } from "./sites.mjs";
 
 const root = dataRoot;
 const PLATFORMS = ["x", "linkedin", "instagram", "reddit", "substack", "web"];
@@ -69,7 +70,7 @@ export function shotIsUsable(buf) {
 }
 
 // ---- page helpers --------------------------------------------------------------------------
-const evalFields = (el, fields) => el.evaluate((node, specs) => {
+export const evalFields = (el, fields) => el.evaluate((node, specs) => {
   const out = {};
   for (const [k, spec] of Object.entries(specs)) {
     try {
@@ -88,7 +89,7 @@ const num = s => parseCount((s || "").toString().split(/\s/)[0]);
 async function signedOut(page, platform) {
   const u = page.url();
   if (/\/(login|i\/flow\/login|authwall|checkpoint|accounts\/login|sign-in)/.test(u)) return true;
-  if (platform === "x") return !(await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().isVisible().catch(() => false));
+  if (platform === "x") return !(await signedInAnywhere("x", page.context()));
   return false;
 }
 
@@ -96,6 +97,9 @@ async function shotOf(page, el, dir, name) {
   const file = `${name}.png`, path = join(dir, file);
   try {
     await el.scrollIntoViewIfNeeded(); await sleep(400);
+    await el.evaluate(async n => {      // photos and thumbnails still on their way: up to 3 s
+      for (const end = Date.now() + 3000; Date.now() < end && [...n.querySelectorAll("img")].some(i => !i.complete || !i.naturalWidth);) await new Promise(r => setTimeout(r, 150));
+    }).catch(() => {}); await sleep(300);
     const buf = await el.screenshot({ path });
     if (shotIsUsable(buf)) return { shot: file };
   } catch {}
@@ -187,10 +191,11 @@ function bumpFollows(day, platform, cap) {
   j.follows[platform] = next; mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(j, null, 1)); return true;
 }
 // Where each site shows its follow button on a profile page, and what it says once followed.
-const FOLLOW_UI = {
-  x: page => {
-    const col = '[data-testid="primaryColumn"]';
-    return { done: page.locator(`${col} [data-testid$="-unfollow"]`).first(), btn: page.locator(`${col} [data-testid$="-follow"]`).first() };
+export const followButtons = {
+  // the exact handle: the same page has Follow buttons for suggested accounts too
+  x: (page, handle) => {
+    const b = verb => `main button[aria-label="${verb} @${handle}" i]`;
+    return { done: page.locator(`${b("Unfollow")}, ${b("Following")}`).first(), btn: page.locator(`${b("Follow")}, ${b("Follow back")}`).first() };
   },
   instagram: page => {
     const b = page.locator('header :is(button, [role="button"])');
@@ -224,18 +229,18 @@ export async function browse(page, { rounds = [2, 5] } = {}) {
 }
 // The profile's follower count and, on X, its newest post (pinned posts can be old, so the newest of the first few).
 async function profileFacts(page, platform) {
-  const box = { x: '[data-testid="primaryColumn"]', instagram: "header" }[platform] || "main";
+  const box = { instagram: "header" }[platform] || "main";
   const text = (await page.locator(box).first().innerText({ timeout: 8000 }).catch(() => "")) || "";
   const m = text.match(/([\d.,]+\s?[KMB]?)\+?\s+(?:Followers|subscribers)/i);
   let latest = null;
   if (platform === "x") {
-    const ts = await page.locator('[data-testid="primaryColumn"] article time[datetime]').evaluateAll(t => t.slice(0, 4).map(x => x.getAttribute("datetime"))).catch(() => []);
-    latest = ts.sort().pop() || null;
+    const urls = await Promise.all((await page.locator(SITES.x.listItems).all()).slice(0, 4).map(el => evalFn(el, SITES.x.permalink)));
+    latest = urls.map(u => xPostTime(String(u).split("/").pop())).filter(Boolean).sort().pop() || null;
   }
   return { followers: m ? num(m[1].replace(/\s/g, "")) : null, latest };
 }
 async function follow(page, platform, handle, url, day, opts = {}) {
-  const { done, btn } = FOLLOW_UI[platform](page, handle);
+  const { done, btn } = followButtons[platform](page, handle);
   const facts = await profileFacts(page, platform);
   if (opts.minFollowers && platform !== "reddit" && (facts.followers ?? 0) < opts.minFollowers)
     return { platform, handle, url, ...facts, status: "below the follower minimum", small: true };
@@ -260,23 +265,66 @@ async function follow(page, platform, handle, url, day, opts = {}) {
     }
     // The sites say so in a toast or dialog when they stop an account from following more people
     // only the site's own toasts and dialogs count: a post on the profile can say "try again later" too
-    const stop = await page.locator('[role="alert"], [role="dialog"], [data-testid="toast"], [aria-live="assertive"]')
+    const stop = await page.locator('[role="alert"], [role="dialog"], [aria-live="assertive"]')
       .filter({ hasText: /unable to follow more|limit.*follow|try again later|restrict certain activity/i }).first().isVisible().catch(() => false);
     if (stop) return { platform, handle, url, status: "the site refused the follow", cap: true };
   }
   // Some sites (Substack) confirm late: reload once and look again before calling it a failure.
   await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); await human(5000, 8000);
-  const after = FOLLOW_UI[platform](page, handle).done;
+  const after = followButtons[platform](page, handle).done;
   if (await after.isVisible().catch(() => false)) { recordFollow(platform, handle, url, day, "followed"); return { platform, handle, url, ...facts, status: "followed" }; }
   return { platform, handle, url, status: "follow didn't take" };
 }
-// X's "Today's News" panel: each story's id is base64 "AiTrend:<n>", its page x.com/i/trending/<n>.
-export function xNewsUrl(testid) {
-  const m = String(testid || "").match(/^news_sidebar_article_([A-Za-z0-9+/=_-]+)$/);
-  if (!m) return null;
-  const id = (Buffer.from(m[1], "base64").toString("utf8").match(/^AiTrend:(\d+)$/) || [])[1];
-  return id ? `https://x.com/i/trending/${id}` : null;
+// ---- X's own pages --------------------------------------------------------------------------
+// X shows grey placeholders first and fills them in later, sometimes never on the first try. Wait for
+// `sel`; reload once if placeholders are all there is. False when the page has loaded and has none.
+export async function xReady(page, sel, { wait = 20_000, quiet = 4000 } = {}) {
+  const loading = page.locator('main [role="status"][aria-label="Loading"]:visible, aside [role="status"][aria-label="Loading"]:visible');
+  for (let go = 0; go < 2; go++) {
+    if (go) { console.error("x was still loading: reloading once"); await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); }
+    const until = Date.now() + wait; let idle = Date.now();
+    while (Date.now() < until) {
+      if (await page.locator(sel).first().isVisible().catch(() => false)) return true;
+      if (await loading.count().catch(() => 1)) idle = Date.now();
+      else if (Date.now() - idle > quiet) return false;
+      await sleep(300);
+    }
+  }
+  return false;
 }
+// The real posts on the page, in order. An ad looks like one but has no dated link to its post.
+export async function xPosts(page) {
+  const out = [];
+  for (const el of await page.locator(SITES.x.item).all()) { const url = await evalFn(el, SITES.x.permalink); if (url) out.push({ el, url }); }
+  return out;
+}
+// The post a status URL is about, and its place among them: a post that answers another comes after it.
+export async function xPostOf(page, url) {
+  const id = (String(url).match(/\/status\/(\d+)/) || [])[1], all = await xPosts(page);
+  const index = Math.max(0, all.findIndex(p => p.url.endsWith(`/status/${id}`)));
+  return { el: all[index] ? all[index].el : page.locator(SITES.x.item).first(), index };
+}
+// The post's own page puts a reply box, with the research account's photo, inside the post: hide what
+// follows the action bar, so the shot is only the post.
+export const trimReplyBox = el => el.evaluate(post => {
+  const like = post.querySelector('[data-engagement-action="like"]');
+  let n = like && like.closest('[role="group"]');
+  for (; n && n !== post; n = n.parentElement) for (let x = n.nextElementSibling; x; x = x.nextElementSibling) x.style.display = "none";
+}).catch(() => {});
+const X_NEWS = 'aside a[href^="/i/trending/"]';
+export async function xNews(page) {
+  const out = [];
+  for (const el of await page.locator(X_NEWS).all()) {
+    const url = xNewsUrl(await el.getAttribute("href").catch(() => ""));
+    if (!url || out.some(n => n.url === url)) continue;
+    const lines = ((await el.innerText().catch(() => "")) || "").split("\n").map(x => x.trim()).filter(Boolean);
+    const m = (lines.find(l => /posts?$/i.test(l)) || "").match(/([\d.,]+[KM]?)\s+posts?/i);
+    out.push({ el, url, title: (lines[0] || "").slice(0, 140), text: lines.join("\n").slice(0, 600), posts: num(m && m[1]) });
+  }
+  return out;
+}
+export const xTrends = page => page.locator('aside [data-href*="vertical=trends"]').evaluateAll(els => els
+  .map(e => new URL(e.dataset.href, "https://x.com").searchParams).filter(q => !/promoted/.test(q.get("src") || "")).map(q => q.get("q")).filter(Boolean));
 
 // ---- run limits ----------------------------------------------------------------------------
 function limitFor(platform) {
@@ -308,7 +356,7 @@ function bumpLoads(day, platform, by = 1) {
 // ---- CLI -----------------------------------------------------------------------------------
 const BOOLEAN_FLAGS = new Set(["fresh", "profile", "news", "no-baseline"]);
 // An account page's header block (photo, name, bio, follower count) for follow cards.
-const PROFILE_BOX = { x: '[data-testid="primaryColumn"]', instagram: "main", linkedin: "main", reddit: "main", substack: "main" };
+const PROFILE_BOX = { x: "main", instagram: "main", linkedin: "main", reddit: "main", substack: "main" };
 async function profileShot(page, platform, dir, url) {
   const file = `follow-${platform}-${idOf(url)}.png`;
   await page.evaluate(() => window.scrollTo(0, 0)); await sleep(500);
@@ -319,7 +367,7 @@ async function profileShot(page, platform, dir, url) {
     // From the banner image down to the follower counts: leaves out X's own notices (like "you aren't
     // verified yet", which names the signed-in viewer) and the "Followed by" line under the counts.
     const boxOf = async sel => { const l = page.locator(sel).first(); return (await l.count()) ? l.boundingBox().catch(() => null) : null; };
-    const top = await boxOf('a[href$="/header_photo"]') || await boxOf('[data-testid="UserAvatar-Container-unknown"], [data-testid^="UserAvatar-Container"]');
+    const top = await boxOf('a[href$="/header_photo"]') || await boxOf('main a[href$="/photo"]');
     const counts = await boxOf('a[href$="/verified_followers"], a[href$="/followers"]');
     if (top && counts && counts.y > top.y) clip = { ...clip, y: Math.max(0, top.y), height: Math.min(900, counts.y + counts.height + 8 - top.y) };
   }
@@ -375,12 +423,10 @@ async function main() {
   if (o.news && !(["linkedin", "x"].includes(platform) && cmd === "list")) { console.error("--news is for list linkedin|x <feed url>"); return 1; }
   // A platform switched off in config, or already found signed out, is refused here: no browser opens.
   if (platform !== "web") {
-    let off = [];
-    for (const base of [root(), REPO]) { try { off = JSON.parse(readFileSync(join(base, "config/research-sources.json"), "utf8")).off_platforms || []; break; } catch {} }
-    if (off.includes(platform)) { console.error(`${platform} is switched off (config off_platforms): skip it`); return 2; }
-    if (!hasBaseProfile()) { console.error(`${platform} is signed out (no research accounts yet; sign in with: node scripts/browser/research.mjs login ${platform})`); return 2; }
+    if (offPlatforms().includes(platform)) { console.error(`${platform} is switched off (config off_platforms): skip it`); return 2; }
+    if (!hasBaseProfile()) { console.error(`${platform} is signed out (no research accounts yet; sign in with: ./feed login ${platform})`); return 2; }
     const since = signedOutSites()[platform];
-    if (since) { console.error(`${platform} is signed out (since ${since.slice(0, 16)}; sign in with: node scripts/browser/research.mjs login ${platform})`); return 2; }
+    if (since) { console.error(`${platform} is signed out (since ${since.slice(0, 16)}; sign in with: ./feed login ${platform})`); return 2; }
   }
   const day = o.day || new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.error("--day is YYYY-MM-DD"); return 1; }
@@ -397,6 +443,7 @@ async function main() {
       channel: "chrome", headless: false, viewport: { width: 1280, height: 1000 },
       args: ["--disable-blink-features=AutomationControlled"],
     });
+    if (platform !== "web") recordAccount(platform, { last_used: new Date().toISOString() });
     const page = ctx.pages()[0] || await ctx.newPage();
     if (!bumpLoads(day, platform)) { console.error("load cap reached"); return 3; }
     const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -405,6 +452,10 @@ async function main() {
       text: await page.locator("body").innerText({ timeout: 3000 }).catch(() => "") });
     if (sig) { markLimited(day, platform, sig); console.error(`${platform} is rate limited (${sig}): leave it for today`); return 6; }
     if (await signedOut(page, platform)) { markSignedOut(platform); console.error(`${platform} is signed out`); return 2; }
+    if (platform !== "web") {
+      const at = new Date().toISOString();
+      recordAccount(platform, { signed_in: true, last_checked: at, ...(cmd === "follow" ? {} : { last_fetched: at }) });
+    }
     const S = SITES[platform];
     if (cmd === "follow") {
       const r = await follow(page, platform, handleOf(platform, url), url, day,
@@ -415,23 +466,17 @@ async function main() {
     if (cmd === "list" && o.news && platform === "x") {
       // "Today's News" beside the timeline: each story's page, headline and post count. The trends
       // under it go to stderr as search terms. Never the timeline's posts.
-      const sel = '[data-testid="sidebarColumn"] [data-testid^="news_sidebar_article_"]';
-      await page.locator(sel).first().waitFor({ timeout: 10000 }).catch(() => {});
+      await xReady(page, X_NEWS);
       let n = 0;
-      for (const el of await page.locator(sel).all()) {
-        const full = xNewsUrl(await el.getAttribute("data-testid").catch(() => ""));
-        if (!full) continue;
-        const lines = ((await el.innerText().catch(() => "")) || "").split("\n").map(x => x.trim()).filter(Boolean);
-        const meta = lines.find(l => /posts?$/i.test(l)) || "";
-        const s = await shotOf(page, el, dir, `x-news-${idOf(full)}`);
-        console.log(JSON.stringify({ url: full, platform: "x", kind: "news", title: (lines[0] || "").slice(0, 140),
-          text: lines.join("\n").slice(0, 600), posts: num((meta.match(/([\d.,]+[KM]?)\s+posts?/i) || [])[1] || null),
+      for (const { el, ...story } of await xNews(page)) {
+        const s = await shotOf(page, el, dir, `x-news-${idOf(story.url)}`);
+        console.log(JSON.stringify({ ...story, platform: "x", kind: "news",
           seen_at: new Date().toISOString(), shot: s.shot, source: "browser", topics: [], links: [],
           trending: [trendTag("x-news", n + 1)].filter(Boolean) }));
         n++;
       }
-      const trends = await page.locator('[data-testid="sidebarColumn"] [data-testid="trend"]').allInnerTexts().catch(() => []);
-      if (trends.length) console.error("trends: " + trends.map(t => t.split("\n").map(x => x.trim()).filter(Boolean).pop()).join(" · "));
+      const trends = await xTrends(page).catch(() => []);
+      if (trends.length) console.error("trends: " + trends.join(" · "));
       if (!n) console.error("no Today's News panel on that page");
       return 0;
     }
@@ -461,12 +506,14 @@ async function main() {
       // say); each item keeps its position on it, so the feed can count how high and how long it stayed.
       const list = typeof o.trending === "string" ? o.trending : null;
       if (o.trending && !trendTag(list, 1)) { console.error("--trending takes a list name: lowercase letters, digits and hyphens"); return 1; }
+      if (platform === "x" && !(await xReady(page, S.listItems))) console.error("no posts on that page");
       const scrolls = Math.min(8, +(o.scroll ?? 2)), max = +(o.max ?? 10), seen = new Set(); let n = 0;
       for (let s = 0; s <= scrolls && n < max; s++) {
         for (const el of await page.locator(S.listItems).all()) {
           if (n >= max) break;
           const t = (await el.innerText().catch(() => "")).trim();
           const href = (await evalFn(el, S.permalink)) || "";
+          if (platform === "x" && !href) continue;    // an ad
           const key = t.length >= 5 ? t.slice(0, 160) : href; // media tiles carry no text
           if (!key || (t.length < 5 && !(await el.locator("img, video").count())) || seen.has(key)) continue;
           seen.add(key);
@@ -485,8 +532,10 @@ async function main() {
       await browse(page, { rounds: [1, 3] });
       console.log(JSON.stringify(await profileShot(page, platform, dir, url)));
     } else if (cmd === "item") {
+      if (platform === "x") await xReady(page, S.item);
       await browse(page, { rounds: [1, 3] });   // look around before the shot, like a reader
-      let el = page.locator(S.item).first();
+      let el = page.locator(S.item).first(), place = 0;
+      if (platform === "x") { ({ el, index: place } = await xPostOf(page, url)); await trimReplyBox(el); }
       if (!(await el.count())) { await human(2000, 3000); el = page.locator(S.item).first(); }
       let item;
       if (await el.count()) item = await buildItem(page, platform, el, dir, { url, forceUrl: url });
@@ -498,12 +547,13 @@ async function main() {
       }
       if (S.replies) {
         const reps = [], likes = [];
-        const skipFirst = S.replies === S.item; // X: the first article is the post itself
-        for (const r of (await page.locator(S.replies).all()).slice(skipFirst ? 1 : 0, skipFirst ? 6 : 5)) {
+        const from = S.replies === S.item ? place + 1 : 0; // X: the post itself is one of them, its replies come after
+        const all = platform === "x" ? (await xPosts(page)).map(p => p.el) : await page.locator(S.replies).all();
+        for (const r of all.slice(from, from + 5)) {
           const t = (await r.innerText().catch(() => "")).trim();
           if (t) reps.push(t.slice(0, 500));
           const raw = await r.evaluate(n => {
-            const b = n.querySelector('[data-testid="like"], [data-testid="unlike"]');
+            const b = n.querySelector('[data-engagement-action="like"]');
             return { likeButton: b ? (b.innerText.trim() || "0") : null, score: n.getAttribute("score") };
           }).catch(() => ({}));
           likes.push(replyLikes(platform, { text: t, ...raw }));

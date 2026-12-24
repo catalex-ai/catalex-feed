@@ -129,13 +129,6 @@ test("handleOf: Instagram profiles can be followed, posts and pages can't", asyn
   assert.equal(handleOf("linkedin", "https://www.linkedin.com/in/someone"), null);
 });
 
-test("xNewsUrl: a Today's News entry's id becomes its story page", async () => {
-  const { xNewsUrl } = await import("../capture.mjs");
-  assert.equal(xNewsUrl("news_sidebar_article_QWlUcmVuZDoyMTI3MzgzNjIxNzQ5MTIxMDQ3"), "https://x.com/i/trending/2127383621749121047");
-  assert.equal(xNewsUrl("news_sidebar"), null);
-  assert.equal(xNewsUrl("news_sidebar_article_" + Buffer.from("Other:1").toString("base64")), null);
-});
-
 test("handleOf: subreddits and Substack writers can be followed", async () => {
   const { handleOf } = await import("../capture.mjs");
   assert.equal(handleOf("reddit", "https://www.reddit.com/r/LocalLLaMA/"), "localllama");

@@ -12,25 +12,31 @@ const txt = (el, sel) => { const n = el.querySelector(sel); return n ? n.innerTe
 
 export const SITES = {
   x: {
-    item: 'article[data-testid="tweet"]',
-    listItems: 'article[data-testid="tweet"]',
+    // X's late-2026 redesign: no data-testid and no <time>. What holds a post is its action bar
+    // ([data-engagement-action]) and its status link; a quoted post is an <article> inside the
+    // <article> with neither, and an ad has no dated status link. A repost is an <article> around the whole post: the inner one counts. `own` below keeps a quoted post's parts out.
+    item: 'article:has([data-engagement-action="like"]):has(a[href*="/status/"]):not(:has(article [data-engagement-action="like"]))',
+    listItems: 'article:has([data-engagement-action="like"]):has(a[href*="/status/"]):not(:has(article [data-engagement-action="like"]))',
     fields: {
-      author: el => { const n = el.querySelector('[data-testid="User-Name"]'); return n ? n.innerText.split("\n")[0] : null; },
-      handle: el => { const n = el.querySelector('[data-testid="User-Name"]'); const m = n && n.innerText.match(/@\w+/); return m ? m[0] : null; },
-      text: '[data-testid="tweetText"]',
-      time: el => { const t = el.querySelector("time"); return t ? t.getAttribute("datetime") : null; },
-      views: el => { const a = el.querySelector('a[href$="/analytics"]'); return a ? a.innerText.trim().split("\n")[0] : null; },
-      likes: el => { const n = el.querySelector('[data-testid="like"], [data-testid="unlike"]'); return n ? n.innerText.trim() || "0" : null; },
-      reposts: el => { const n = el.querySelector('[data-testid="retweet"], [data-testid="unretweet"]'); return n ? n.innerText.trim() || "0" : null; },
-      comments: el => { const n = el.querySelector('[data-testid="reply"]'); return n ? n.innerText.trim() || "0" : null; },
-      // saves: public on a post's own page; an empty button is a hidden count, never a zero
-      bookmarks: el => { const n = el.querySelector('[data-testid="bookmark"], [data-testid="removeBookmark"]'); const t = n && n.innerText.trim(); return t || null; },
-      // quotes: a "N Quotes" link on a post's own page when X shows it; absent is unknown, never zero
+      author: el => { const own = n => n.closest("article") === el; const n = [...el.querySelectorAll('a[href^="/"] [dir="auto"]')].find(x => own(x) && x.innerText.trim()); return n ? n.innerText.trim() : null; },
+      handle: el => { const own = n => n.closest("article") === el; const n = [...el.querySelectorAll('a [dir="ltr"]')].find(x => own(x) && /^@\w+$/.test(x.innerText.trim())); return n ? n.innerText.trim() : null; },
+      text: el => { const n = [...el.querySelectorAll('[dir="auto"][lang]')].find(x => x.closest("article") === el); return n ? n.innerText.replace(/\s*Show more\s*$/, "").trim() : null; },
+      // the page shows "12h" or a date; the exact time is in the post's id (see xPostTime)
+      time: el => { const a = [...el.querySelectorAll('a[href*="/status/"]')].find(x => x.closest("article") === el && /\/status\/\d+(\/history)?$/.test(x.pathname) && x.innerText.trim()); return a ? new Date(Number((BigInt(a.pathname.match(/\/status\/(\d+)/)[1]) >> 22n) + 1288834974657n)).toISOString() : null; },
+      // The action bar's label has the exact numbers: "162 replies, 421 reposts, 2100 likes, 5088 bookmarks,
+      // 802884 views" (views on the post's own page only). It leaves out a zero, and a count X hides:
+      // for replies, reposts and likes that is a zero; for saves and views it is unknown.
+      views: el => { const g = el.querySelector('[role="group"][aria-label*="view"]'); const m = g && g.getAttribute("aria-label").match(/([\d,.]+) views?\b/); if (m) return m[1]; const a = el.querySelector('a[href$="/analytics"]'); const t = a && a.innerText.match(/[\d.,]+[KMB]?/); return t ? t[0] : null; },
+      likes: el => { const b = el.querySelector('[data-engagement-action="like"]'); const g = b && b.closest('[role="group"]'); const m = g && (g.getAttribute("aria-label") || "").match(/([\d,.]+) likes?\b/); return m ? m[1] : b ? "0" : null; },
+      reposts: el => { const b = el.querySelector('[data-engagement-action="like"]'); const g = b && b.closest('[role="group"]'); const m = g && (g.getAttribute("aria-label") || "").match(/([\d,.]+) reposts?\b/); return m ? m[1] : b ? "0" : null; },
+      comments: el => { const b = el.querySelector('[data-engagement-action="like"]'); const g = b && b.closest('[role="group"]'); const m = g && (g.getAttribute("aria-label") || "").match(/([\d,.]+) repl(?:y|ies)\b/); return m ? m[1] : b ? "0" : null; },
+      bookmarks: el => { const b = el.querySelector('[data-engagement-action="like"]'); const g = b && b.closest('[role="group"]'); const m = g && (g.getAttribute("aria-label") || "").match(/([\d,.]+) bookmarks?\b/); return m ? m[1] : null; },
+      // quotes: X links to them without a number now; read one if it comes back, never assume zero
       quotes: el => { const a = el.querySelector('a[href$="/quotes"]'); const m = a && a.innerText.match(/[\d.,]+\s?[KMB]?/); return m ? m[0].replace(/\s/g, "") : null; },
       followers: null,
     },
-    permalink: el => { const t = el.querySelector("time"); const a = t && t.closest("a"); return a ? a.href : null; },
-    replies: 'article[data-testid="tweet"]',
+    permalink: el => { const a = [...el.querySelectorAll('a[href*="/status/"]')].find(x => x.closest("article") === el && /\/status\/\d+(\/history)?$/.test(x.pathname) && x.innerText.trim() && !/^(Ad|Promoted)$/.test(x.innerText.trim())); return a ? a.href.replace(/(\/status\/\d+).*$/, "$1") : null; },
+    replies: 'article:has([data-engagement-action="like"]):has(a[href*="/status/"]):not(:has(article [data-engagement-action="like"]))',
   },
   linkedin: {
     // LinkedIn now renders obfuscated classes; data-view-name and role="listitem" are the stable hooks.
@@ -135,6 +141,16 @@ export const SITES = {
     replies: null,
   },
 };
+
+// When an X post was made, from its id: the milliseconds since X's epoch are its top bits.
+export function xPostTime(id) {
+  return /^\d{10,20}$/.test(String(id)) ? new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toISOString() : null;
+}
+// A "Today's News" story's page, from its link; null for any other link.
+export function xNewsUrl(href) {
+  const m = String(href || "").match(/^(?:https:\/\/x\.com)?\/i\/trending\/(\d+)(?:\?|$)/);
+  return m ? `https://x.com/i/trending/${m[1]}` : null;
+}
 
 // ---- signals beyond the post's own counts -------------
 // The likes on one reply, from its text: X's like button, Instagram's "12 likes", LinkedIn's

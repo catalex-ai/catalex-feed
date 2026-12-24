@@ -69,7 +69,10 @@ export function acquire(platform) {
   return null;
 }
 
-const SKIP = new Set(["Cache", "Code Cache", "GPUCache"]);
+const SKIP = new Set(["GPUCache"]);
+// The page cache goes with a new copy: with an empty one, a site's scripts are all fetched again, and when
+// that is slow X's home page never gets past its placeholders. Later copies keep the cache they built.
+const CACHES = ["Cache", "Code Cache"];
 export const profileDir = platform => join(configDir(), `research-browser-${platform}`);
 
 export const hasBaseProfile = () => existsSync(join(configDir(), "research-browser"));
@@ -78,21 +81,38 @@ export function syncProfile(platform, { fresh = false } = {}) {
   const src = join(configDir(), "research-browser");
   const dst = profileDir(platform);
   if (platform === "web" && !hasBaseProfile()) return { copied: false, dst }; // the open web needs no account
-  if (!existsSync(src)) throw new Error(`no base profile at ${src}; run research.mjs login first`);
+  if (!existsSync(src)) throw new Error(`no base profile at ${src}; run ./feed login first`);
   const marker = join(dst, ".synced-at");
   let last = 0; try { last = +readFileSync(marker, "utf8"); } catch {}
   if (!fresh && existsSync(dst) && last && Date.now() - last < 24 * 3600 * 1000) return { copied: false, dst };
+  const keep = new Set(CACHES.filter(c => existsSync(join(dst, "Default", c))).map(c => join(src, "Default", c)));
   cpSync(src, dst, {
     recursive: true, force: true,
-    filter: p => { const b = basename(p); return !(b.startsWith("Singleton") || b.endsWith(".lock") || SKIP.has(b)); },
+    filter: p => { const b = basename(p); return !(b.startsWith("Singleton") || b.endsWith(".lock") || SKIP.has(b) || keep.has(p)); },
   });
   writeFileSync(marker, String(Date.now()));
   return { copied: true, dst };
 }
 
+// After a sign-in: copy the new session to the platform's own browser. If a run is using that browser,
+// leave it alone and drop its marker, so the next capture copies it.
+export function refreshCopy(platform) {
+  const lock = acquire(platform);
+  if (!lock) { rmSync(join(profileDir(platform), ".synced-at"), { force: true }); return; }
+  try { syncProfile(platform, { fresh: true }); } finally { lock.release(); }
+}
+
+// Platforms switched off in config (yours in the data folder, else the app's).
+export function offPlatforms() {
+  for (const base of [dataRoot(), REPO]) {
+    try { return JSON.parse(readFileSync(join(base, "config/research-sources.json"), "utf8")).off_platforms || []; } catch {}
+  }
+  return [];
+}
+
 // ---- sites known to be signed out on this Mac -----------------------------------------------
 // The first capture that finds a site signed out marks it here; later captures refuse at once,
-// with no browser, until `research.mjs login <site>` signs it in again and clears the mark.
+// with no browser, until `./feed login <site>` signs it in again and clears the mark.
 const signedOutFile = () => join(configDir(), "signed-out.json");
 export function signedOutSites() { try { return JSON.parse(readFileSync(signedOutFile(), "utf8")); } catch { return {}; } }
 export function markSignedOut(platform, on = true) {

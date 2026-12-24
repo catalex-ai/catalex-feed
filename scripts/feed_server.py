@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from research import reel, store  # noqa: E402
+from research import accounts, reel, store  # noqa: E402
 
 CODE = Path(__file__).resolve().parents[1]      # this repo; default config and skills come from here
 STATIC = CODE / "app" / "feed"
@@ -70,7 +70,7 @@ BUDGET_USD = {"dig": 2, "followmore": 2}          # claude --max-budget-usd per 
 # read is denied by name; the allows document what it needs.
 RESEARCH_TOOLS = ["Read", "WebSearch", "WebFetch", "Bash(node scripts/browser/capture.mjs:*)",
                   "Bash(./feed research:*)"]
-DENIED = [f"Bash(./feed {c}:*)" for c in ("serve", "init", "sync", "doctor")] + [
+DENIED = [f"Bash(./feed {c}:*)" for c in ("serve", "init", "sync", "doctor", "login")] + [
     "Bash(git push:*)", "Bash(git commit:*)", "Bash(git pull:*)", "Bash(gh:*)", "Bash(lark-cli:*)", "Bash(curl:*)",
     "Bash(security:*)", "Read(~/.config/**)", "Read(~/.ssh/**)", "Read(~/.claude/**)", "Read(./.env*)", "Read(./.git/**)",
     # what a data folder holds, in case someone points FEED_DATA at this repo
@@ -345,6 +345,43 @@ class Jobs:
 
     def running(self) -> list:
         return [j.view(text=False) for j in list(self.by_id.values()) if j.status == "running"]
+
+
+class Logins:
+    """The Status tab's Sign in: opens the research browser's own Chrome window on this Mac at one site,
+    where the person signs in. One window at a time; the server never sees what they type."""
+
+    def __init__(self, root: Path):
+        self.root, self.lock = root, threading.Lock()
+        self.last, self.thread = None, None
+
+    def _popen(self, argv):
+        return subprocess.Popen(argv, cwd=str(CODE), env={**os.environ, "FEED_DATA": str(self.root)},
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True)
+
+    def start(self, platform: str) -> dict:
+        with self.lock:
+            if self.last and self.last["status"] == "running":
+                if self.last["platform"] == platform:
+                    return self.last
+                raise Refused(f"A window for {PLATFORM_NAMES[self.last['platform']]} is already open on the Mac. "
+                              "Finish there, or close it.", 409)
+            try:
+                proc = self._popen(["node", "scripts/browser/research.mjs", "login", platform])
+            except OSError as e:
+                raise Refused(f"Couldn't open the sign-in window: {e}", 500)
+            self.last = {"platform": platform, "status": "running", "started": time.time(), "error": None}
+            self.thread = threading.Thread(target=self._wait, args=(proc, self.last), daemon=True)
+            self.thread.start()
+            return self.last
+
+    def _wait(self, proc, login: dict):
+        err = proc.communicate()[1] or ""
+        if proc.returncode:
+            lines = [x.strip() for x in err.splitlines() if x.strip()]
+            login["error"] = (lines[-1] if lines else "The sign-in window stopped.")[-300:]
+        login["status"] = "error" if proc.returncode else "done"
 
 
 def read_denials(ok: dict) -> list:
@@ -738,6 +775,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.has_token(q, allow_query):
             raise Refused("This needs the feed key: open the link from the laptop (it ends in ?t=…).", 403)
 
+    def on_this_mac(self) -> bool:
+        """Opened at the Mac's own address, not through Tailscale (which also connects from 127.0.0.1)."""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return (host in ("127.0.0.1", "localhost") and self.client_address[0] == "127.0.0.1"
+                and not self.headers.get("X-Forwarded-For"))
+
+    def accounts(self) -> dict:
+        return {"local": self.on_this_mac(), "accounts": accounts.states(self.root), "login": self.server.logins.last}
+
     def profile(self) -> str:
         slug = self.headers.get("X-Feed-Profile") or ""
         try:
@@ -775,6 +821,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(store.config("research-collections.json", [], self.root))
             if path == "/api/profiles":
                 return self.send_json(store.list_profiles(self.root))
+            if path == "/api/accounts":
+                return self.send_json(self.accounts())
             prof = self.profile()
             if path == "/api/cards":
                 return self.send_json(self.cards(q, prof))
@@ -884,6 +932,14 @@ class Handler(BaseHTTPRequestHandler):
             p = self.body_json()
             slug = store.create_profile(_text(p, "name", 40, required=True), root=self.root)
             return self.send_json(next(x for x in store.list_profiles(self.root) if x["slug"] == slug))
+        if path == "/api/accounts/login":
+            platform = self.body_json().get("platform")
+            if platform not in accounts.PLATFORMS:
+                raise Refused("Unknown site.")
+            if not self.on_this_mac():
+                raise Refused(f"Sign in on the Mac itself: open the feed there, or run ./feed login {platform}.", 403)
+            self.server.logins.start(platform)
+            return self.send_json(self.accounts())
         prof = self.profile()
         if path == "/api/transcribe":
             return self.send_json(self.transcribe())
@@ -1122,6 +1178,7 @@ def make_server(host: str = "127.0.0.1", port: int = 8788, root: Path = None, to
     srv.root = Path(root) if root else store.ROOT
     srv.token = token or globals()["token"]()
     srv.jobs = Jobs(srv.root)
+    srv.logins = Logins(srv.root)
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"{host}:{port}"}
     for n in names:
         hosts |= {n, f"{n}:443", f"{n}:{port}"}
@@ -1181,6 +1238,7 @@ def serve(host: str = None, port: int = 8788):
     if url:
         print(f"  On the phone: {url}")
     print(f"  On this Mac:  http://{host}:{port}/?t={tok}")
+    print(f"  Accounts:     {accounts.summary(srv.root)}")
     print("  Ctrl-C to stop. A Flip, Ask, Create or Revise still running stops with it.", flush=True)
     def stop(signum, frame):
         raise KeyboardInterrupt
