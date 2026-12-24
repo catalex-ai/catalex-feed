@@ -1,6 +1,7 @@
 """The CLI and the split between this repo and the data folder. Run: python3 -m unittest discover tests"""
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,34 @@ class CliTest(unittest.TestCase):
         self.assertIn("I never say synergy", p)
         argv = feed_server.claude(p, "opus", ["Read"], ["Read"], data=self.data)
         self.assertEqual(argv[argv.index("--add-dir") + 1], str(self.data / "skills"))
+
+    def test_a_port_in_use_is_explained(self):
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen()
+            port = taken.getsockname()[1]
+            r = self.feed("serve", "--host", "127.0.0.1", "--port", str(port))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"Port {port} is already in use", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def fake(self, name, body):
+        (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
+        (self.bin / name).chmod(0o755)
+
+    def test_doctor_catches_an_old_node_and_a_signed_out_claude(self):
+        self.feed("init")
+        self.fake("node", "echo v18.1.0")
+        self.fake("claude", """echo '{"loggedIn": false}'; exit 1""")
+        r = self.feed("doctor")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("this is Node 18", r.stdout)
+        self.assertIn("FIX  claude is signed in", r.stdout)
+        self.fake("node", "echo v22.0.0")
+        self.fake("claude", "echo unknown command; exit 1")      # an older claude can't say: no false alarm
+        r = self.feed("doctor")
+        self.assertNotIn("claude is signed in", r.stdout)
+        self.assertIn("ok   node 20", r.stdout)
 
     def test_every_skill_and_doc_a_prompt_names_exists(self):
         text = "".join(f.read_text() for f in [REPO / "scripts" / "feed_server.py", *(REPO / ".claude" / "agents").glob("*.md"),

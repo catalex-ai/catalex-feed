@@ -16,6 +16,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    sys.exit(f"The feed needs Python 3.10 or newer, and python3 here is {sys.version.split()[0]}. "
+             "Install a newer one (brew install python), then try again.")
+
 CODE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CODE / "scripts"))
 
@@ -59,6 +63,26 @@ def cmd_serve(a):
     feed_server.serve(a.host, a.port)
 
 
+def node_major():
+    """Node's major version, or None when it isn't there or won't say."""
+    try:
+        out = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.match(r"v(\d+)", out)
+    return int(m[1]) if m else None
+
+
+def claude_signed_in():
+    """True or False from `claude auth status`; None when this version can't tell us."""
+    try:
+        out = subprocess.run(["claude", "auth", "status"], capture_output=True, text=True, timeout=20,
+                             stdin=subprocess.DEVNULL).stdout
+        return bool(json.loads(out)["loggedIn"])
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        return None
+
+
 def cmd_doctor(a):
     """What this machine has, and which part of the feed needs it."""
     _, store = _research()
@@ -70,7 +94,11 @@ def cmd_doctor(a):
         print(f"{'ok  ' if ok else 'FIX ' if need else 'note'} {what}" + ("" if ok else f"\n      -> {fix}"))
     row((store.ROOT / "research").is_dir(), f"data folder: {store.ROOT}", "./feed init", True)
     row(bool(shutil.which("claude")), "claude (does the research and writing)", "install Claude Code, then run `claude` once to sign in", True)
-    row(bool(shutil.which("node")), "node (drives the research browser)", "install Node 20 or newer", True)
+    if shutil.which("claude") and claude_signed_in() is False:
+        row(False, "claude is signed in", "run `claude` once and sign in", True)
+    node = node_major()
+    row(bool(node and node >= 20), "node 20 or newer (drives the research browser)",
+        f"this is Node {node}: install Node 20 or newer" if node else "install Node 20 or newer (brew install node)", True)
     row((CODE / "scripts/browser/node_modules/playwright-core").is_dir(), "browser packages", "npm ci --prefix scripts/browser", True)
     chrome = Path("/Applications/Google Chrome.app").exists() or bool(shutil.which("google-chrome"))
     row(chrome, "Google Chrome", "install Google Chrome", True)
