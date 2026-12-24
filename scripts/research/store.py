@@ -13,7 +13,7 @@ from . import rank
 
 CODE_ROOT = Path(__file__).resolve().parents[2]
 # Everything collected lives outside this repo, so the repo can stay public.
-ROOT = Path(os.environ.get("FEED_DATA") or CODE_ROOT.parent / "catalex-feed-data").expanduser().resolve()
+ROOT = Path(os.environ.get("FEED_DATA") or CODE_ROOT.parent / "scrollsitter-data").expanduser().resolve()
 
 ITEM_FIELDS = ["id", "url", "platform", "kind", "author", "handle", "followers",
                "posted_at", "seen_at", "views", "likes", "reposts", "comments",

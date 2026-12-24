@@ -1,5 +1,5 @@
 {
-  "name": "catalex-feed-browser",
+  "name": "scrollsitter-browser",
   "private": true,
   "type": "module",
   "dependencies": {

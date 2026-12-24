@@ -17,7 +17,7 @@ The feed runs on the Mac. Your phone opens it over Tailscale, a private network 
 
 ## Every time
 
-1. In the repo, run `./feed serve`. If your data folder isn't `../catalex-feed-data`, set `FEED_DATA=/path/to/it` first.
+1. In the repo, run `./feed serve`. If your data folder isn't `../scrollsitter-data`, set `FEED_DATA=/path/to/it` first.
 2. It prints a link like `https://<your-mac>.ts.net/?t=…`. Open that link on the phone. The `?t=` part is the key; keep the link to yourself.
 3. In Safari, tap Share, then **Add to Home Screen**. The home-screen app remembers the key.
 4. The first time, the page asks who's reading. Pick your name or add it. Saves, seen cards and drafts are kept per person.

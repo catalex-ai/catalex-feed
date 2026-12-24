@@ -1,11 +1,11 @@
 // Per-platform lock so one agent drives a signed-in profile at a time, plus profile copies.
-// Everything here lives in the data folder (FEED_DATA, default ../catalex-feed-data), never in this repo.
+// Everything here lives in the data folder (FEED_DATA, default ../scrollsitter-data), never in this repo.
 import { mkdirSync, writeFileSync, readFileSync, rmSync, cpSync, existsSync, statSync, renameSync, readdirSync } from "node:fs";
 import { dirname, join, basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-export const dataRoot = () => process.env.FEED_DATA || resolve(REPO, "../catalex-feed-data");
+export const dataRoot = () => process.env.FEED_DATA || resolve(REPO, "../scrollsitter-data");
 export const configDir = () => process.env.FEED_CONFIG_DIR || join(dataRoot(), "credentials");
 export const lockDir = platform => join(configDir(), "locks", `${platform}.lock`);
 

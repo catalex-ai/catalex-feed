@@ -672,7 +672,7 @@ def small_shot(p: Path) -> Path:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "catalex-feed"
+    server_version = "scrollsitter"
 
     def log_message(self, fmt, *args):
         """Our own line, not the base class's: since Python 3.15 it rebuilds request lines from

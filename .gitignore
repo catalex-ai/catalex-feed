@@ -1,4 +1,4 @@
-# The app only. Everything it collects, and every key, lives in the data folder (../catalex-feed-data).
+# The app only. Everything it collects, and every key, lives in the data folder (../scrollsitter-data).
 node_modules/
 __pycache__/
 *.pyc

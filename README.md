@@ -1,4 +1,4 @@
-# CatalEx Feed
+# ScrollSitter
 
 **Your own AI news feed. Agents do the scrolling, you read a short stack of cards.**
 
@@ -52,8 +52,8 @@ A lot of people asked me if they could use it too, so here it is.
 You need a Mac with [Claude Code](https://claude.com/claude-code) (signed in), Python 3.10 or newer, Node 20 or newer, and Google Chrome.
 
 ```sh
-git clone https://github.com/catalex-ai/catalex-feed.git
-cd catalex-feed
+git clone https://github.com/catalex-ai/scrollsitter.git
+cd scrollsitter
 npm ci --prefix scripts/browser
 ./feed init      # makes your private data folder
 ./feed doctor    # tells you what's missing and how to fix it
@@ -109,7 +109,7 @@ The defaults work well for me. To fit them to you, open `claude` in this folder 
 
 You grade some stories from days you've already collected. It then changes one number at a time, keeps only what brings the feed closer to your picks, and checks the result on days it didn't use. It runs no new research, and it asks you before saving anything.
 
-If you find numbers that work better, please [share them](https://github.com/catalex-ai/catalex-feed/issues/new/choose). I'd love to try them.
+If you find numbers that work better, please [share them](https://github.com/catalex-ai/scrollsitter/issues/new/choose). I'd love to try them.
 
 ## Supported platforms
 
@@ -125,7 +125,7 @@ If you find numbers that work better, please [share them](https://github.com/cat
 | Newsletters | The ones you subscribe to | A Lark mailbox (optional) |
 | The open web | Any page a story links to, plus web search | Nothing |
 
-Missing one you use? [Open an issue](https://github.com/catalex-ai/catalex-feed/issues/new/choose) and tell me.
+Missing one you use? [Open an issue](https://github.com/catalex-ai/scrollsitter/issues/new/choose) and tell me.
 
 ## Make it yours
 
@@ -145,8 +145,8 @@ This repo holds only the app. Everything it collects goes in a separate folder n
 
 ```text
 somewhere/
-├── catalex-feed/         the app (this repo)
-└── catalex-feed-data/    your data, private to you
+├── scrollsitter/         the app (this repo)
+└── scrollsitter-data/    your data, private to you
 ```
 
 To back it up, give that folder its own **private** GitHub repo and run `./feed sync`. It won't push to a GitHub repo unless it's private, and it never pushes your browser sign-ins. To keep the folder somewhere else, set `FEED_DATA=/path/to/it`.
@@ -159,11 +159,11 @@ I'm sharing this because it helps me every day, and I hope it helps you too. It'
 - **Use spare accounts for social sites.** Automated browsing can go against a site's terms, and an account can get locked. Please don't use your main one, and read each site's terms before you decide. LinkedIn is the strictest, so it's off until you turn it on.
 - **Nothing gets posted for you.** It reads, and it writes drafts you can edit. The only thing it does on social sites is follow accounts, join subreddits and take free subscriptions, from your spare accounts, with a daily limit.
 - **Check before you share.** AI gets things wrong sometimes. Every story links to its sources, so have a quick look first.
-- **It comes as it is.** I built it for myself and I'm still improving it, so there are no guarantees. If you get stuck, [open an issue](https://github.com/catalex-ai/catalex-feed/issues/new/choose) and I'll try to help.
+- **It comes as it is.** I built it for myself and I'm still improving it, so there are no guarantees. If you get stuck, [open an issue](https://github.com/catalex-ai/scrollsitter/issues/new/choose) and I'll try to help.
 
 ## Contributing
 
-Enhancements are welcome. For a new platform, a better way to rank stories or a bug, [open an issue](https://github.com/catalex-ai/catalex-feed/issues/new/choose) and tell me what you'd like and how you'd use it. Pull requests are only open to the CatalEx team for now, but you're free to fork the repo and make it your own.
+Enhancements are welcome. For a new platform, a better way to rank stories or a bug, [open an issue](https://github.com/catalex-ai/scrollsitter/issues/new/choose) and tell me what you'd like and how you'd use it. Pull requests are only open to the CatalEx team for now, but you're free to fork the repo and make it your own.
 
 To run the tests:
 

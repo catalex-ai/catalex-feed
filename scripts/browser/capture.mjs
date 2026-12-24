@@ -14,7 +14,7 @@
 //   node capture.mjs page <url> [--day D]
 //   node capture.mjs sync [--fresh] [platform...]
 // Prints one item JSON per line. Exit: 0 done, 2 signed out, 75 platform lock busy, 4 error.
-// Shots go to $FEED_DATA/research/days/<day>/shots/ (FEED_DATA defaults to ../catalex-feed-data).
+// Shots go to $FEED_DATA/research/days/<day>/shots/ (FEED_DATA defaults to ../scrollsitter-data).
 import { mkdirSync, writeFileSync, readFileSync, existsSync, renameSync, rmdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
