@@ -29,13 +29,14 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from research import accounts, reel, store  # noqa: E402
+from research import accounts, activity, reel, store  # noqa: E402
 
 CODE = Path(__file__).resolve().parents[1]      # this repo; default config and skills come from here
 STATIC = CODE / "app" / "feed"
@@ -179,6 +180,7 @@ class Job:
         self.started = time.time()
         self.status, self.text, self.error, self.proc, self.stopped = "running", None, None, None, False
         self.note = None
+        self.activity = None        # what it is doing, for a run started with --session-id
 
     def view(self, text: bool = True) -> dict:
         v = {"id": self.id, "job": self.id, "key": self.key, "kind": self.kind, "status": self.status,
@@ -233,6 +235,8 @@ class Jobs:
             if guard:
                 guard(j)
             j = Job(key, kind, profile, meta)
+            if "--session-id" in argv:
+                j.activity = activity.Activity(argv[argv.index("--session-id") + 1])
             try:
                 j.proc = self._popen(argv)
             except OSError as e:
@@ -406,7 +410,7 @@ def data_denials(data) -> list:
 
 
 def claude(prompt: str, model: str, tools: list, allowed: list, short: bool = True, resume: str = None,
-           add_dirs: list = (), budget: float = None, data: Path = None) -> list:
+           add_dirs: list = (), budget: float = None, data: Path = None, session: str = None) -> list:
     """claude -p argv with our own permissions only (see DENIED). The prompt comes after `--`, so
     text that starts with '-' is never read as a flag."""
     reads = SHORT_OK if short else {**{e.name: None for e in CODE.iterdir()}, "research": LONG_OK_RESEARCH}
@@ -420,6 +424,8 @@ def claude(prompt: str, model: str, tools: list, allowed: list, short: bool = Tr
             "--model", model, "--output-format", "json"]
     if resume:
         argv += ["--resume", resume]
+    if session:                 # our own id for it, so its transcripts can be found while it runs
+        argv += ["--session-id", session]
     if budget is not None:
         argv += ["--max-budget-usd", str(budget)]
     for d in add_dirs:
@@ -832,7 +838,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/jobs":
                 return self.send_json(self.server.jobs.running())
             if path == "/api/run":
-                return self.send_json(store.run_progress(_need(q, "day", DAY_RE), root=self.root))
+                day = _need(q, "day", DAY_RE)
+                r, j = store.run_progress(day, root=self.root), self.server.jobs.by_key.get("refresh")
+                if j and j.status == "running" and j.activity and j.meta.get("day") == day:
+                    r["activity"] = j.activity.read()
+                return self.send_json(r)
             if path == "/api/history":
                 return self.send_json(self.history(q, prof))
             if path == "/api/doc":
@@ -1107,7 +1117,7 @@ class Handler(BaseHTTPRequestHandler):
             cmd = (f"/research --day {day} (limits: rounds {REFRESH_ROUNDS}, min_rounds {REFRESH_MIN_ROUNDS}, "
                    f"hours {REFRESH_HOURS}, topic_agents {REFRESH_TOPIC_AGENTS})")
             argv = claude(skill(cmd), m["orchestrator"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS,
-                          short=False, data=root, add_dirs=self.data_dirs())
+                          short=False, data=root, add_dirs=self.data_dirs(), session=str(uuid.uuid4()))
             return jobs.start("refresh", kind, prof, {"day": day}, argv, REFRESH, lambda text, sid: None,
                               guard=lambda last: self.no_run_going(day, last))
         raise Refused("Unknown job.")

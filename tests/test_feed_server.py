@@ -269,6 +269,22 @@ class ServerTest(unittest.TestCase):
             running = self.req("GET", "/api/jobs", profile=p)[1]
             self.assertEqual(sorted(j["id"] for j in running), sorted([j1["job"], j3["job"]]))
 
+    def test_run_progress_says_what_a_running_refresh_is_doing(self):
+        p = self.saved()
+        with self.patched():
+            self.req("POST", "/api/job", {"kind": "refresh", "day": DAY}, profile=p)
+            argv = self.popen[0][0]
+            sid = argv[argv.index("--session-id") + 1]
+            with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": home}):
+                f = Path(home) / "projects" / "repo" / f"{sid}.jsonl"
+                f.parent.mkdir(parents=True)
+                f.write_text(json.dumps({"timestamp": "2026-12-24T16:00:00Z", "message": {"content": [
+                    {"type": "tool_use", "id": "1", "name": "WebSearch", "input": {"query": "q"}}]}}) + "\n")
+                r = self.req("GET", f"/api/run?day={DAY}", profile=p)[1]
+                self.assertEqual(r["activity"]["lines"][0]["text"], "Searching the web for “q”")
+                self.assertNotIn("activity", self.req("GET", "/api/run?day=2026-12-01", profile=p)[1])
+            self.block.set()
+
     def test_run_progress(self):
         store.run_state("2026-12-01", root=self.root, started="2026-12-01T09:00:00+00:00", round=2, note="round 1 done")
         status, r = self.req("GET", "/api/run?day=2026-12-01", profile=self.saved())[:2]

@@ -235,6 +235,8 @@ svg.brand.web{color:var(--mute)}
 .goal .gbar span{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:3px}
 .goal.met .gbar span{background:var(--ink)}
 .prognotes{list-style:none;padding:0;margin:0 4px 8px;display:grid;gap:10px}
+.prognotes.now{gap:6px}.prognotes.now li{display:flex;gap:10px;align-items:baseline}.prognotes.now time{flex:none;font-variant-numeric:tabular-nums}.prognotes.now li:first-child span{font-weight:500}
+.progline.warn{color:#C8452F}
 .prognotes li{line-height:1.4;overflow-wrap:anywhere;font-size:14px}.prognotes time{display:block;color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){.steps .s-active .mk{animation:none;border-top-color:var(--accent)}}
 button.running{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}

@@ -1413,7 +1413,8 @@ def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
                                    + (f". Skipped: {nice(skipped_p)}" if skipped_p else "")},
         {"key": "map", "title": "Group posts into stories and judge each one",
          "done": mapped and judged >= len(topics) > 0,
-         "detail": f"{len(topics)} stories, {judged} judged" if topics else "Waiting for the sweep"},
+         "detail": f"{len(topics)} stories, {judged} judged" if topics
+                   else f"Reading {len(pool):,} posts and grouping them. This takes several minutes" if swept else "Waiting for the sweep"},
         {"key": "shots", "title": "Check every card's screenshot",
          "done": checked > 0 and (rnd or 0) >= 1,
          "detail": f"{checked - bad} good, {bad} bad" if checked else "Waiting for the stories"},

@@ -150,6 +150,18 @@ function readBook(storage, slot = "feed.read", { now = () => Date.now(), maxAge 
   };
 }
 
+// ---- "Right now" in the run's progress sheet: the last few things the run did, and whether it has gone quiet
+function activityHtml(a) {
+  if (!a) return "";
+  const q = a.quiet, m = Math.round(q / 60);
+  const line = q == null ? "Starting up…"
+    : q < 120 ? `Last activity ${q} s ago.`
+    : q < 900 ? `Nothing new for ${m} min. It's still running: long steps go quiet while Claude reads and thinks.`
+    : `Nothing new for ${m} min. It may be stuck. If you stop it, what it found so far is kept.`;
+  return `<h3 class="sec">Right now</h3><p class="progline live${q >= 900 ? " warn" : ""}">${esc(line)}</p>`
+    + (a.lines.length ? `<ul class="prognotes now">${a.lines.map(l => `<li><time>${esc(new Date(l.at).toTimeString().slice(0, 8))}</time><span>${esc(l.text)}${l.times > 1 ? ` ×${Number(l.times)}` : ""}</span></li>`).join("")}</ul>` : "");
+}
+
 // ---- the Status tab
 const ACC_STATE = { signed_in: "Signed in", signed_out: "Signed out", none: "Not signed in", unknown: "Not checked" };
 // Newsletters come through lark-cli's own login, which is made in Terminal and ends on a set day.
@@ -191,6 +203,6 @@ function accountsHtml({ accounts = [], login = null, local = false, lark = null 
 // A dot on the tab: an account in use (or Lark) was signed out, or none has been set up yet.
 const accountsNeedYou = ({ accounts = [], lark = null }) => (!!lark && lark.state === "signed_out") || accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
 
-const api = { accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
+const api = { activityHtml, accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.FeedUtil = api;
 })(this);

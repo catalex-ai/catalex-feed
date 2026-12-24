@@ -3,7 +3,7 @@
 "use strict";
 
 // ---------------------------------------------------------------- small helpers
-const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, accountsHtml, accountsNeedYou,
+const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, activityHtml, accountsHtml, accountsNeedYou,
   readState, readKey, readBook, researchVersion, draftVersion } = window.FeedUtil;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1027,7 +1027,7 @@ function progressHtml(r) {
       + `<p class="gbar" role="img" aria-label="${n} of ${tgt} strong stories for ${esc(name(p))}"><span style="width:${Math.min(100, Math.round(n / tgt * 100))}%"></span></p></div>`;
   }).join("");
   const notes = (r.notes || []).slice(0, 4);
-  return `<h3 class="sec">Steps</h3><ol class="steps">${steps}</ol>${side}`
+  return `${activityHtml(r.activity)}<h3 class="sec">Steps</h3><ol class="steps">${steps}</ol>${side}`
     + `<h3 class="sec">Strong stories so far</h3>${goals}<p class="progline" style="margin-top:2px">${esc(String(st.total || 0))} stories found, ${esc(String(st.judged || 0))} judged. A story counts as strong once it clears the bar for that platform.</p>`
     + `<h3 class="sec">Collected so far: ${esc((r.posts_total || 0).toLocaleString())} posts</h3>${ptable}`
     + (notes.length ? `<h3 class="sec">What happened</h3><ul class="prognotes">${notes.map(n => `<li><time>${esc(hhmm(n.at))}</time>${esc(n.text)}</li>`).join("")}</ul>` : "");

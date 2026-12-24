@@ -85,6 +85,7 @@ class StoreTest(unittest.TestCase):
         st = {s["key"]: s["status"] for s in r["steps"]}
         self.assertEqual((st["sweep"], st["rounds"], st["end"]), ("done", "active", "pending"))
         self.assertEqual(r["current"], "rounds")
+        self.assertIn("Reading 3 posts", r["steps"][1]["detail"])       # swept, no stories saved yet
         self.assertEqual([x["status"] for x in r["steps"][3]["rounds"]][:3], ["done", "pending", "pending"])   # its notes say round 1 is done
         self.assertEqual({x["platform"]: x["posts"] for x in r["platforms"]}, {"x": 2, "reddit": 1})
 
