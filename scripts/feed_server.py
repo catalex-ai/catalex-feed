@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from research import accounts, activity, reel, store  # noqa: E402
+from research import accounts, activity, failures, reel, store  # noqa: E402
 
 CODE = Path(__file__).resolve().parents[1]      # this repo; default config and skills come from here
 STATIC = CODE / "app" / "feed"
@@ -180,6 +180,7 @@ class Job:
         self.started = time.time()
         self.status, self.text, self.error, self.proc, self.stopped = "running", None, None, None, False
         self.note = None
+        self.session = None
         self.activity = None        # what it is doing, for a run started with --session-id
 
     def view(self, text: bool = True) -> dict:
@@ -216,7 +217,11 @@ class Jobs:
         return env
 
     def _popen(self, argv):
-        return subprocess.Popen(argv, cwd=str(CODE), env=self.env(), stdin=subprocess.DEVNULL,
+        env = self.env()
+        env.pop("FEED_SESSION", None)
+        if "--session-id" in argv:           # the run writes it in run.json, so anyone can tell if it's alive
+            env["FEED_SESSION"] = argv[argv.index("--session-id") + 1]
+        return subprocess.Popen(argv, cwd=str(CODE), env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
 
     def start(self, key, kind, profile, meta, argv, timeout, on_success=None, flow=None,
@@ -236,7 +241,8 @@ class Jobs:
                 guard(j)
             j = Job(key, kind, profile, meta)
             if "--session-id" in argv:
-                j.activity = activity.Activity(argv[argv.index("--session-id") + 1])
+                j.session = argv[argv.index("--session-id") + 1]
+                j.activity = activity.Activity(j.session)
             try:
                 j.proc = self._popen(argv)
             except OSError as e:
@@ -287,6 +293,19 @@ class Jobs:
         return (result.strip() if isinstance(result, str) else ""), data.get("session_id")
 
     def _wait(self, j: Job, timeout: int, on_success, flow):
+        status, why = "error", "The feed on the Mac hit a problem."
+        try:
+            status, why = self._finish(j, timeout, on_success, flow)
+        finally:
+            if j.session and j.meta.get("day"):          # say why, for Continue; a run that finished ignores it
+                try:
+                    failures.stopped(j.meta["day"], j.session, why or "It stopped before the last step.", self.root)
+                except Exception as e:
+                    print(f"run state: {e}", file=sys.stderr)
+            j.status = status
+
+    def _finish(self, j: Job, timeout: int, on_success, flow) -> tuple:
+        """Wait for the job and save its answer: (status, why it stopped or None)."""
         deadline = time.monotonic() + timeout
 
         def run(argv):
@@ -307,18 +326,20 @@ class Jobs:
                     raise JobFailed("claude gave an empty answer")
                 on_success(*first)
                 text = first[0]
-            j.text, j.status = text, "done"
+            j.text = text
+            return "done", None
         except Stopped:
-            j.status = "stopped"
+            return "stopped", "You stopped it."
         except Limited as e:
             if j.kind in LONG_KINDS:
-                j.status, j.note = "done", f"{e}; what it found so far is saved."
-            else:
-                j.status, j.error = "error", f"{e} before it finished. Try again."
+                j.note = f"{e}; what it found so far is saved."
+                return "done", str(e)
+            j.error = f"{e} before it finished. Try again."
         except (JobFailed, TimedOut) as e:
-            j.status, j.error = "error", str(e)[-500:]
+            j.error = str(e)[-500:]
         except Exception as e:  # the store refusing it, or a bug: nothing saved
-            j.status, j.error = "error", f"{type(e).__name__}: {e}"[-500:]
+            j.error = f"{type(e).__name__}: {e}"[-500:]
+        return "error", j.error
 
     def stop(self, job_id: str) -> Job:
         j = self.by_id.get(job_id)
@@ -837,11 +858,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(self.server.jobs.get(q.get("id")).view())
             if path == "/api/jobs":
                 return self.send_json(self.server.jobs.running())
+            if path == "/api/run/last":
+                return self.send_json(failures.last_run(self.root))
             if path == "/api/run":
                 day = _need(q, "day", DAY_RE)
                 r, j = store.run_progress(day, root=self.root), self.server.jobs.by_key.get("refresh")
                 if j and j.status == "running" and j.activity and j.meta.get("day") == day:
                     r["activity"] = j.activity.read()
+                    if j.meta.get("mode") == "repair":
+                        r["to_repair"] = sum(f["state"] == "open" for f in failures.listing(day, self.root))
                 return self.send_json(r)
             if path == "/api/history":
                 return self.send_json(self.history(q, prof))
@@ -959,7 +984,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(self.mark(p, prof))
         if path == "/api/job":
             j = self.start_job(p, prof)
-            return self.send_json({"job": j.id, "id": j.id, "started": j.started, "status": j.status})
+            return self.send_json({"job": j.id, "id": j.id, "started": j.started, "status": j.status, **{k: j.meta[k] for k in ("day", "mode") if j.meta.get(k)}})
         if path == "/api/job/stop":
             return self.send_json(self.server.jobs.stop(_need(p, "job")).view(text=False))
         if path == "/api/revert":
@@ -1111,41 +1136,39 @@ class Handler(BaseHTTPRequestHandler):
                           data=root, add_dirs=self.data_dirs(), budget=BUDGET_USD["followmore"])
             return jobs.start("followmore", kind, prof, {}, argv, LONG, lambda text, sid: None)
         if kind == "refresh":
+            mode = p.get("mode") or "fresh"
+            if mode not in ("fresh", "continue", "repair"):
+                raise Refused("A run can start fresh, continue or repair.")
             day = p.get("day") or store._today()
             if not DAY_RE.match(str(day)):
                 raise Refused("Bad day.")
-            cmd = (f"/research --day {day} (limits: rounds {REFRESH_ROUNDS}, min_rounds {REFRESH_MIN_ROUNDS}, "
+            if mode != "fresh":
+                last = failures.last_run(root)
+                if last["state"] == "running":
+                    raise Refused("A research run is still going. Try again when it's done.", 409)
+                if not last[f"can_{mode}"]:
+                    raise Refused(f"There's nothing to {mode}: start a fresh run.", 409)
+                day = last["day"]
+            cmd = f"/research {mode} --day {day}" if mode != "fresh" else (
+                   f"/research --day {day} (limits: rounds {REFRESH_ROUNDS}, min_rounds {REFRESH_MIN_ROUNDS}, "
                    f"hours {REFRESH_HOURS}, topic_agents {REFRESH_TOPIC_AGENTS})")
             argv = claude(skill(cmd), m["orchestrator"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS,
                           short=False, data=root, add_dirs=self.data_dirs(), session=str(uuid.uuid4()))
-            return jobs.start("refresh", kind, prof, {"day": day}, argv, REFRESH, lambda text, sid: None,
+            return jobs.start("refresh", kind, prof, {"day": day, "mode": mode}, argv, REFRESH, lambda text, sid: None,
                               guard=lambda last: self.no_run_going(day, last))
         raise Refused("Unknown job.")
 
     def no_run_going(self, day: str, last):
-        """A research run left going by an earlier server (run.json has a start, no end after it, and is
-        inside the Refresh window) would run twice: refuse. Our own finished job doesn't count."""
-        j = store._read_json(store.day_dir(day, self.root) / "run.json", {})
-        try:
-            started = datetime.fromisoformat(j["started"])
-        except (KeyError, TypeError, ValueError):
-            return
-        if started.tzinfo is None:
-            started = started.replace(tzinfo=timezone.utc)
-        try:
-            ended = datetime.fromisoformat(j["ended"]) if j.get("ended") else None
-        except (TypeError, ValueError):
-            ended = None
-        if ended and ended.tzinfo is None:
-            ended = ended.replace(tzinfo=timezone.utc)
-        if ended and ended >= started:
-            return
-        if (datetime.now(timezone.utc) - started).total_seconds() > REFRESH:
-            return       # long past its window: it died without an end
-        if last and last.meta.get("day") == day and last.started <= started.timestamp() + 5:
-            return       # the run this server started and has seen finish
-        raise Refused(f"A research run started at {started.astimezone().strftime('%H:%M')} is still going. "
-                      "Try again when it's done.", 409)
+        """A research run left going by an earlier server, or started in a terminal, would run twice: refuse."""
+        for d in {day, failures.last_run(self.root).get("day") or day}:
+            started = failures.rank.parse_time(store._read_json(store.day_dir(d, self.root) / "run.json", {}).get("started"))
+            if not started or (datetime.now(timezone.utc) - started).total_seconds() > REFRESH and not failures.has_session(d, self.root):
+                continue     # long past its window: it died without an end
+            if last and last.meta.get("day") == d and last.started <= started.timestamp() + 5 and not last.status == "running":
+                continue     # the run this server started and has seen finish
+            if failures.going(d, self.root):
+                raise Refused(f"A research run started at {started.astimezone().strftime('%H:%M')} is still going. "
+                              "Try again when it's done.", 409)
 
     # ------------------------------------------------------------ voice
     def transcribe(self) -> dict:

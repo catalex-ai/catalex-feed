@@ -1336,17 +1336,31 @@ def run_state(day: str, root: Path = None, **updates) -> dict:
     path = day_dir(day, root) / "run.json"
     with _lock(path):
         j = _read_json(path, {})
+        for k in updates.pop("drop", ()):
+            j.pop(k, None)
         for k, v in updates.items():
             if v is None:
                 continue
             if k == "limits":
                 j["limits"] = {**(j.get("limits") or {}), **{a: b for a, b in v.items() if b is not None}}
+            elif k == "done":
+                j["done"] = sorted({*(j.get("done") or []), v})
             elif k == "note":
                 j.setdefault("notes", []).append({"at": _now_iso(), "text": v})
             else:
                 j[k] = v
         _write_json(path, j)
     return j
+
+
+def run_hours(run: dict, now=None):
+    """Hours a run has worked. One that was continued counts the time before it died, not the gap."""
+    began = rank.parse_time(run.get("continued_at") or run.get("started"))
+    if not began:
+        return None
+    ended = rank.parse_time(run.get("ended"))
+    until = ended if ended and ended >= began else now or datetime.now(timezone.utc)
+    return round((run.get("hours_used") or 0 if run.get("continued_at") else 0) + max(0, (until - began).total_seconds()) / 3600, 2)
 
 
 def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
@@ -1368,7 +1382,8 @@ def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
     texts = [str(n.get("text") or "") for n in mine]
     said = lambda pat: any(re.search(pat, t, re.I) for t in texts)
     limits, rnd = run.get("limits") or {}, run.get("round")
-    agents = run.get("agents") or {}
+    agents = {r: {**((run.get("agents_before") or {}).get(r) or {}), **((run.get("agents") or {}).get(r) or {})}
+              for r in {**(run.get("agents_before") or {}), **(run.get("agents") or {})}}
     limited = sorted((run.get("limited") or {}).keys())
 
     pool = load_pool(day, root)
@@ -1462,7 +1477,7 @@ def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
     return {
         "day": day, "started": run.get("started"), "ended": ended.isoformat() if ended else None,
         "round": rnd, "limits": limits,
-        "elapsed_hours": round(((ended or now) - started).total_seconds() / 3600, 2) if started else None,
+        "elapsed_hours": run_hours(run, now),
         "current": current, "steps": steps, "side": side,
         "platforms": platforms, "posts": {x["platform"]: x["posts"] for x in platforms if x["posts"]},
         "posts_total": sum(per.values()),

@@ -82,6 +82,8 @@ Chrome opens and takes you through the sites one by one. Sign in to each as usua
 
 The **Status** tab in the app shows each account, when you last signed in, and when research last fetched from it and used it. It also shows the Lark login that newsletters are read with, and when that ends. A red dot means an account needs you. On the Mac you can sign in from there too.
 
+If a run breaks partway (the internet drops, the Mac sleeps), a red dot shows on the refresh button. **Continue** picks up where it stopped, **Repair** retries only the parts that failed, and **Start fresh** begins again. This works for a day after the run started.
+
 ### Optional extras
 
 | To get | Do this |

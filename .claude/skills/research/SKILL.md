@@ -12,6 +12,8 @@ This fills `research/days/<D>/` (the pool, topics and feed) that the phone feed 
 | Command | What runs |
 |---|---|
 | `/research [--day D] [limits: rounds R, min_rounds M, hours H, topic_agents N]` | the full run, steps 1 to 8 (defaults: rounds 6, min_rounds 3, hours 3, topic_agents 6) |
+| `/research continue --day D` | a run that died: the first unfinished step, then on to the end (**Continue**) |
+| `/research repair --day D` | only the parts of the day's run that failed (**Repair**) |
 | `/research dig --platform P [--day D] [--topic ID] [--query Q]` | steps 5 to 7 on one platform (**Dig deeper**) |
 | `/research follow --count N` (or `--more N`, default 20) | step 6 only, for the next N accounts (**Find more**) |
 
@@ -48,6 +50,8 @@ Spawn each one with the **Agent tool** as `subagent_type: "general-purpose"` wit
 
 **No Agent tool?** (dig and follow jobs don't get it, and it can fail.) Then do the agents' work yourself, one after another: read the agent's file and follow it. Record it with `./feed research run --day D --note "no Agent tool: rounds ran in sequence"`. The run is slower but the same.
 
+**Failures are logged, so they can be repaired.** `capture.mjs` and the collectors log their own failures in the day's failure log, and clear them when the same command works later: do nothing for those. Log only what they can't see, an agent that failed, or came back without doing its job after one retry: `./feed research failures --day D --fail <role>:<name> --why "<what happened>"`, role one of `sweep` (the platform), `topic` or `summarise` (the topic id), `map`, `judge`, `shots`, `follows`, `momentum` (name: `all`). When that part is done after all: `./feed research failures --day D --fixed <role>:<name>`. Never log a rate limit, a switched-off platform or a page that doesn't exist.
+
 **Who's here.** From the phone (`FEED_UNATTENDED`, or the prompt says nobody is at the terminal), never wait for an answer: if a site is signed out, stop using that platform, note it, and go on with the rest. In a session with a person, tell them the login command (`./feed login <platform>`) and wait.
 
 ## The full run
@@ -71,7 +75,7 @@ Spawn each one with the **Agent tool** as `subagent_type: "general-purpose"` wit
    - **The search memory.** `./feed research leads --day D --top 60`: hashtags, searches and accounts that found real material on earlier days, best first. Split them by platform.
    Together these are the run's **leads**.
 3. Spawn **one research-platform agent per platform in one message**, so they run at once, and record each (`--agent platform:<name>=<id>`): `x`, `linkedin`, `instagram`, `reddit`, `substack`, `web-news`. **Leave out every platform in `off_platforms`** in `./feed research sources` (LinkedIn is off by default), and any platform a capture already reported as signed out this run. Never start an agent, a search or a capture for them; say in the end report that they were skipped. Each brief: the day D, the platform, the story leads, that platform's entries from the search memory, and "search the leads first, then your seeds; then evergreen: tools, how-tos and frameworks people are still saving and sharing this week; last 3 days only for news and today's first, counts exactly as shown, never click; research only: no memes, jokes or entertainment; stop on a rate-limit signal (exit 6)".
-4. Wait for them all. Collect from their replies: platforms signed out, capped or busy, items added, and each agent's `NEW LEADS` (step 5.5 records them). Record each blocked platform with `./feed research run --day D --note "..."`, then `./feed research run --day D --note "round 0 done"`.
+4. Wait for them all. Collect from their replies: platforms signed out, capped or busy, items added, and each agent's `NEW LEADS` (step 5.5 records them). For each platform whose sweep finished: `./feed research run --day D --done sweep:<platform>`. Record each blocked platform with `./feed research run --day D --note "..."`, then `./feed research run --day D --note "round 0 done"`.
 
 ### Reading linked pages (map-reduce; runs after round 0 and after every deep round)
 
@@ -167,11 +171,35 @@ The last round, after all the content is found and judged. It measures which sto
 4. A platform that shows a rate-limit signal (exit 6) is done for the day: skip its remaining lines.
 5. `./feed research feed --day D`. Write no research text here; the card's back is written when someone flips it.
 
-### 8. End
+### 8. Repair, then end
 
+0. **One repair pass** over what failed in this run: follow [Repair](#repair-research-repair---day-d) steps 1 to 4. Past the hour limit, skip it: the reader can start it from the phone.
 1. `./feed research run --day D --end`, then `./feed research status --day D`.
-2. Report in 5 lines: the top 5 headlines, the counts (items per platform, topics, cards with a checked shot, follows added), and anything blocked (signed out, capped, no Agent tool, newsletters).
+2. Report in 5 lines: the top 5 headlines, the counts (items per platform, topics, cards with a checked shot, follows added), and anything blocked (signed out, capped, no Agent tool, newsletters) or still failed.
 3. In a session with a person, then: `./feed sync`. From the phone this is blocked; leave it for the next session.
+
+## Continue: `/research continue --day D`
+
+A run that died partway (the connection, a crash, someone stopped it). Everything it saved is in the day's files; its agents are gone.
+
+1. `./feed research run --day D --continue`. Never `--start`: that would begin again. It prints the run's state and `resume`: the `step` of The full run to pick up at, with `round` for step 5 and `already_swept` for step 2. `elapsed_hours` counts only the time worked, and at least one more hour is left.
+2. `node scripts/browser/capture.mjs sync`, `./feed research status --day D`, and `./feed research topics --day D`: what's there.
+3. Go on from `resume.step` and follow The full run to its end, with the same limits:
+   - **Step 2:** run 2.1 and 2.2 again (they add only what's new), then agents only for the platforms not in `already_swept`.
+   - **Step 3:** a new mapper in mode full.
+   - **Step 5:** build round `resume.round`'s frontier as usual. Topics it had already finished have no gaps left, so they drop off by themselves. Don't start at round 1 again.
+   - Any later step: start it from its first line; what's already recorded is skipped.
+4. Every agent is new. Give each a two-line handover: "a run continued after it stopped; the pool already holds what was found".
+
+## Repair: `/research repair --day D`
+
+Only the parts of the day's latest run that failed. No new sweep, no new rounds.
+
+1. `./feed research failures --day D --repair`: the list. Each entry has what failed, why, and the command or step that does it again (`again:`). Entries marked "leave it" wait for a person or were given up: skip them.
+2. Work through it in the order given, each part **once**, one platform at a time. Run the `again:` command as printed (the same command for several entries runs once). For an agent, start a new one with the usual brief and only its missing part, then `./feed research failures --day D --fixed <role>:<name>`. If it fails again, log it again with `--fail` and go on. Three errors in a row on one platform: leave that platform.
+3. `./feed research failures --day D` (without `--repair`): what's left. Don't loop on it.
+4. If anything came in: `./feed research topics --day D --absorb`, read new linked pages (Reading linked pages, steps 2 to 4), map and judge the new items (step 3), check the new shots (step 4), then `./feed research feed --day D`.
+5. Only for `/research repair`, not inside a full run: reply in 3 lines: what was repaired, what still fails and why, anything a person has to do. Don't record `--end`: this isn't the end of a run.
 
 ## Dig deeper: `/research dig --platform P [--topic ID] [--query Q]`
 

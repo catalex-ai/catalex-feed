@@ -150,6 +150,24 @@ function readBook(storage, slot = "feed.read", { now = () => Date.now(), maxAge 
   };
 }
 
+// ---- what the refresh button offers, from how the last run went (/api/run/last)
+const nParts = n => `${n} failed part${n === 1 ? "" : "s"}`;
+function runChoices(last) {
+  const l = last || {}, go = !!l.can_continue, fix = !!l.can_repair;
+  const wait = (l.waiting || []).length ? ` ${l.waiting.join(". ")}: see the Status tab.` : "";
+  const parts = (l.parts || []).map(p => `${p.name} (${p.n})`).join(", ");
+  if (!go && !fix) return { title: "Start research?", buttons: [{ act: "run-done", label: "Start research" }],
+    text: "Runs the entire research for today on the Mac. It goes deep, so it takes a few hours, and new cards appear on top when it's done. Keep the Mac awake." + wait };
+  const why = l.why ? ` (${String(l.why).replace(/[.\s]+$/, "").slice(0, 160)})` : "";
+  const text = (go ? `The last run stopped before it finished${why}. It got to: ${l.step || "the start"}. Continue picks up there and keeps everything it found.` : "The last run finished, but some parts failed.")
+    + (fix ? ` ${go ? "Failed along the way" : "Repair tries only these again"}: ${parts || nParts(l.failed)}.` : "") + wait
+    + " Starting fresh reads every platform again; nothing collected is deleted.";
+  return { title: go ? "Continue the last run?" : "Repair the last run?", text, buttons: [
+    ...(go ? [{ act: "run-continue", label: "Continue the run" }] : []),
+    ...(fix ? [{ act: "run-repair", label: `Repair ${nParts(l.failed)}` }] : []),
+    { act: "run-done", label: "Start fresh" }] };
+}
+
 // ---- "Right now" in the run's progress sheet: the last few things the run did, and whether it has gone quiet
 function activityHtml(a) {
   if (!a) return "";
@@ -203,6 +221,6 @@ function accountsHtml({ accounts = [], login = null, local = false, lark = null 
 // A dot on the tab: an account in use (or Lark) was signed out, or none has been set up yet.
 const accountsNeedYou = ({ accounts = [], lark = null }) => (!!lark && lark.state === "signed_out") || accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
 
-const api = { activityHtml, accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
+const api = { runChoices, activityHtml, accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.FeedUtil = api;
 })(this);
