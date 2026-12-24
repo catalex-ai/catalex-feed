@@ -110,7 +110,7 @@ main{overflow-x:clip;overflow-clip-margin:28px;padding:16px 16px calc(96px + env
 .front{position:relative;background:var(--card);border:1px solid var(--edge)}
 /* the back is an opaque page: it grows with its text, so the page itself scrolls (no inner scroll box) */
 /* the back is a black page in both themes, with off-white text */
-.back{--ink:#F2F2F2;--mute:#A3A3A3;--faint:#6E6E6E;--line:rgba(255,255,255,.13);--bg2:#141414;--back:#000;--accent:#6CC3B8;--accent-soft:rgba(108,195,184,.16);--wash:.07;
+.back{--ink:#F2F2F2;--x-ink:#fff;--mute:#A3A3A3;--faint:#6E6E6E;--line:rgba(255,255,255,.13);--bg2:#141414;--back:#000;--accent:#6CC3B8;--accent-soft:rgba(108,195,184,.16);--wash:.07;
   position:absolute;top:0;left:0;right:0;min-height:100%;transform:rotateY(180deg) translateZ(0);display:flex;flex-direction:column;background:#000;color:var(--ink);border:1px solid rgba(255,255,255,.08);color-scheme:dark}
 .back .scroll{position:relative;flex:1;padding:26px 24px 8px}
 .headline{font-size:19px;line-height:1.32;font-weight:500;letter-spacing:-.012em;padding:18px 20px 14px}

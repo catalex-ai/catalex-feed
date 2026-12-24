@@ -1,24 +1,45 @@
-# catalex-feed
+# CatalEx Feed
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png"><img src="docs/images/hero-light.png" alt="Three phones showing the feed: a stack of story cards, the back of a card with the research, and a draft post" width="100%"></picture>
 
 I was tired of the algorithm.
 
-I'd open X to check one thing about AI. Forty minutes later I knew nine people's morning routines, I'd been told to comment "AGENT" for a free PDF, and I still hadn't checked the one thing.
+Every time I opened an app to catch up on AI, I got the same upselling and the same creators selling the exact same thing. The recommendations kept showing me more of what I'd already seen. I was scrolling a lot and not learning anything new.
 
-LinkedIn told me a man had fired his whole team and replaced them with a prompt. Instagram showed me the same robot dog from six angles. My newsletters had newsletters.
+Then there's the hype. Every new product gets its own cycle, and for a week it's all anyone posts about. It's hard to look past what's being pushed at you when it's the only thing on your screen. And the algorithm is happy with that, because its job is to keep me scrolling, not to tell me when I'm caught up.
 
-So I did the reasonable thing. I made a team of AI agents doomscroll for me, so I don't have to.
+So I decided to build my own.
 
-They read X, Instagram, Reddit, Substack, RSS, GitHub trending and the open web. They argue about what matters. Then they hand me a stack of cards on my phone. I read it with my coffee, and when the cards run out, I'm done. A feed with an end! In this economy!
+Keeping up properly takes about 3 hours of scrolling. Now AI agents spend those 3 hours for me. They go through X, Instagram, Reddit, Substack, newsletters, GitHub and the web, work out what's actually new, and turn it into a stack of cards on my phone.
 
-People kept asking for it, so here it is.
+I use it every day. I scroll for about 10 minutes, get most of my updates, and then the cards run out and I get on with my day. Turns out a feed can just end.
+
+A lot of people asked me if they could use it too, so here it is.
 
 ## What you get
 
 - **Cards.** One story per card, with a real screenshot of the post or page it came from, ranked by how big and how fresh it is. Not by how angry it makes you.
 - **Flip.** Tap a card and the back tells you what happened, why it matters and what people are saying, with links. You can ask it questions.
-- **Dig deeper.** Send an agent back out for more on one story. It never says "circling back".
+- **Dig deeper.** Send an agent back out for more on one story.
 - **Save, then Create.** Turn a saved story into a draft post for X or LinkedIn, or a reel script. A second agent checks the draft against the sources and is a bit of a snob about it. Nothing is ever posted for you.
 - **Follow.** Accounts worth following, and why. You decide.
+
+<table>
+<tr>
+<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feed-dark.png"><img src="docs/images/feed-light.png" alt="The feed: a card about a robot dog that helps with the crossword" width="100%"></picture></td>
+<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flip-dark.png"><img src="docs/images/flip-light.png" alt="The back of the card: where it was found, why it fits and what happened" width="100%"></picture></td>
+<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/draft-dark.png"><img src="docs/images/draft-light.png" alt="A saved story with a draft post for X" width="100%"></picture></td>
+<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/follow-dark.png"><img src="docs/images/follow-light.png" alt="Suggested accounts to follow, each with a reason" width="100%"></picture></td>
+</tr>
+<tr>
+<td align="center"><b>Cards</b><br>One story each, ranked</td>
+<td align="center"><b>Flip</b><br>What happened and why it matters</td>
+<td align="center"><b>Create</b><br>A first draft for you to edit</td>
+<td align="center"><b>Follow</b><br>Who's worth it, and why</td>
+</tr>
+</table>
+
+<sub>This is the real app with made-up stories.</sub>
 
 ## How it works
 
