@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut, offPlatforms } from "./lock.mjs";
-import { settled, recordAccount } from "./accounts.mjs";
+import { signedInAnywhere, recordAccount } from "./accounts.mjs";
 import { SITES, parseCount, rateLimitSignal, replyLikes, trendTag, median, igCode } from "./sites.mjs";
 
 const root = dataRoot;
@@ -89,7 +89,7 @@ const num = s => parseCount((s || "").toString().split(/\s/)[0]);
 async function signedOut(page, platform) {
   const u = page.url();
   if (/\/(login|i\/flow\/login|authwall|checkpoint|accounts\/login|sign-in)/.test(u)) return true;
-  if (platform === "x") return !(await settled(page, "x"));      // a slow load is not a sign-out
+  if (platform === "x") return !(await signedInAnywhere("x", page.context()));
   return false;
 }
 

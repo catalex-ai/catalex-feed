@@ -42,3 +42,7 @@ test("the dot: something signed out, or nothing signed in at all", () => {
   assert.equal(need([acc("x", "none")]), true);
   assert.equal(need([acc("x", "signed_in"), acc("linkedin", "signed_out", { off: true })]), false);
 });
+
+test("an old failure isn't shown once the account is signed in", () => {
+  assert.doesNotMatch(page([acc("x", "signed_in")], { login: { platform: "x", status: "error", error: "closed" } }), /closed/);
+});

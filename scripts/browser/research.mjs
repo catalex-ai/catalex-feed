@@ -14,7 +14,7 @@
 import { chromium } from "playwright-core";
 import { createInterface } from "node:readline";
 import { acquire, markSignedOut, refreshCopy, configDir, offPlatforms } from "./lock.mjs";
-import { ACCOUNTS, isSignedIn, signedInAnywhere, waitForSignIn, sitesToLogin, recordAccount } from "./accounts.mjs";
+import { ACCOUNTS, isSignedIn, signedInAnywhere, waitForSignIn, sitesToLogin, recordAccount, recordSignIn } from "./accounts.mjs";
 import { mkdirSync, chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,7 +75,7 @@ function save() {
     if (r === "ok" || r === "already") {
       refreshCopy(site);
       markSignedOut(site, false);
-      recordAccount(site, { signed_in: true, last_checked: now(), ...(r === "ok" ? { last_login: now() } : {}) });
+      recordSignIn(site, r);
     } else if (found.has(site)) recordAccount(site, { signed_in: false, last_checked: now() });
   }
 }

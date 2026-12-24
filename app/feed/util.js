@@ -159,7 +159,7 @@ function accountsHtml({ accounts = [], login = null, local = false }) {
     const mine = login && login.platform === a.platform ? login : null, open = busy && mine;
     const label = a.state === "signed_in" ? "Check sign-in" : a.state === "signed_out" ? "Sign in again" : "Sign in";
     const note = open ? "Finish signing in, in the Chrome window on this Mac. It closes by itself."
-      : mine && mine.status === "error" ? mine.error || "The sign-in didn't finish."
+      : mine && mine.status === "error" && a.state !== "signed_in" ? mine.error || "The sign-in didn't finish."
       : a.off ? "Switched off, so research doesn't read it. docs/research-accounts.md says how to turn it on." : "";
     return `<article class="acct">
       <div class="acct-top"><span class="lg">${markOf(a.platform)}</span><h2>${esc(a.name)}</h2>

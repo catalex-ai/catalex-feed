@@ -6,21 +6,40 @@ import { join } from "node:path";
 process.env.FEED_DATA = mkdtempSync(join(tmpdir(), "feeddata-"));
 delete process.env.FEED_CONFIG_DIR;
 const { configDir, profileDir, acquire, offPlatforms, refreshCopy } = await import("../lock.mjs");
-const { ACCOUNTS, isSignedIn, waitForSignIn, recordAccount, sitesToLogin, atLogin } = await import("../accounts.mjs");
+const { ACCOUNTS, isSignedIn, waitForSignIn, recordAccount, sitesToLogin, atLogin, signedInAnywhere, signInRecord } = await import("../accounts.mjs");
 const record = p => JSON.parse(readFileSync(join(configDir(), "research-browser-status", `${p}.json`), "utf8"));
 const fast = { every: 1, pause: 0, timeout: 60 };
 
 // A browser page as the sign-in checks see it.
-function fakePage({ cookies = [], url = "https://x.com/home", visible = () => true } = {}) {
+function fakePage({ cookies = [], url = "https://x.com/home" } = {}) {
   const page = { went: [], url: () => url, goto: async u => { page.went.push(u); },
-    locator: () => ({ first: () => ({ isVisible: async () => visible() }) }),
     context: () => ({ cookies: async () => cookies.map(name => ({ name, value: "v".repeat(30) })), pages: () => [page] }) };
   return page;
 }
 
-test("a slow page still counts as signed in", async () => {
-  let looks = 0;
-  assert.equal(await isSignedIn("x", fakePage({ cookies: ["auth_token"], visible: () => ++looks > 3 }), fast), true);
+test("signed in is the session cookie, whatever the page looks like", async () => {
+  // X's redesign dropped the button this used to look for, and every sign-in hung
+  const page = fakePage({ cookies: ["auth_token"] });
+  assert.equal(await isSignedIn("x", page, fast), true);
+  assert.equal(await signedInAnywhere("x", page.context()), true);
+});
+
+test("a session the site drops on loading is signed out", async () => {
+  const page = fakePage({ cookies: ["auth_token"] }), full = page.context;
+  page.context = () => page.went.length ? { cookies: async () => [] } : full();
+  assert.equal(await isSignedIn("x", page, fast), false);
+});
+
+test("still on a sign-up or verification step: not signed in yet", async () => {
+  for (const url of ["https://x.com/i/jf/onboarding/web", "https://x.com/account/access", "https://www.instagram.com/challenge/1/"]) {
+    assert.equal(await signedInAnywhere("x", fakePage({ cookies: ["auth_token"], url }).context()), false, url);
+  }
+});
+
+test("the first check that finds an account signed in dates its login", () => {
+  assert.ok(signInRecord({ signed_in: false }, "already").last_login);
+  assert.ok(signInRecord({}, "ok").last_login);
+  assert.equal(signInRecord({ signed_in: true, last_login: "a" }, "already").last_login, "a");
 });
 
 test("no session cookie: signed out at once, without opening the site", async () => {
@@ -36,6 +55,7 @@ test("sent to a login page: signed out even with a cookie", async () => {
 test("a login word in the query is not a login page", () => {
   assert.equal(atLogin("https://www.linkedin.com/feed/?trk=login"), false);
   assert.equal(atLogin("https://x.com/i/flow/login"), true);
+  assert.equal(atLogin("https://x.com/loginguy/status/1"), false);
 });
 
 test("waiting for a sign-in ends on success, skip, a closed window or time", async () => {

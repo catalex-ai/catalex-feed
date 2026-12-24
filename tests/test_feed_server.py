@@ -769,7 +769,7 @@ class ServerTest(unittest.TestCase):
         srv.serve_forever.side_effect = KeyboardInterrupt
         with mock.patch.object(fs, "token", return_value=TOK), mock.patch.object(fs, "tailscale_bin", return_value=None), \
                 mock.patch.object(fs, "make_server", return_value=srv), mock.patch.object(fs.signal, "signal"), \
-                mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                mock.patch.object(fs, "port_free", return_value=True), mock.patch("sys.stdout"), mock.patch("sys.stderr"):
             fs.serve()
         srv.jobs.shutdown.assert_called_once()
         srv.server_close.assert_called_once()
