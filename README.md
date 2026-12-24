@@ -55,6 +55,88 @@ This is what happens after you tap **Start research**. The label on each step is
 
 Want to change how it works? The details for each agent are in [docs/how-it-works.md](docs/how-it-works.md).
 
+### How stories are ranked
+
+No AI model picks the order. Claude judges a few things about each story, like how much a tech audience would care, and then a plain formula does the rest:
+
+```
+score = √(virality × audience) × freshness³ × angle × sources × momentum × trending
+```
+
+These are the defaults. I landed on them after a lot of trial and error, so they're a good place to start, but they're tuned to what I like.
+
+| Part | What it asks | Default |
+|---|---|---|
+| **Virality** | How far did its 3 strongest posts travel? | 0 to 1. Up to 50% extra for a post that did far better than its account usually does. Counts in full once it's on two social platforms |
+| **Audience** | Would people who work in tech care? | 0 to 3, scaled to 0 to 1 |
+| **Freshness** | How long ago did it happen? | Halves by the end of the story's window, then drops fast. Cubed, so new things win |
+| **Angle** | Is there something you could add to it? | Yes 1, no 0.3 |
+| **Sources** | How many separate people or sites carry it? | One 0.6, two 0.8, three or more 1. Unconfirmed × 0.85, a hoax is hidden |
+| **Momentum** | Is it still growing at the end of the run? | 0.85 to 1.25 |
+| **Trending** | Is it on a platform's own trending list? | 1 to 1.5 |
+
+**What counts as viral.** Each number is compared with a good post on that platform (on X that's 100K views or 2,000 likes), then weighted:
+
+| Saves | Quotes | Views | Reposts | Comments | Likes | Likes on the top reply |
+|---|---|---|---|---|---|---|
+| 1.5 | 1.5 | 1 | 1 | 1 | 0.5 | 0.5 |
+
+**How long a story stays fresh.** Doubled for LinkedIn and Instagram, where posts live longer:
+
+| Breaking news, conferences | Launches, funding | Regulation, opinion | Reports, explainers | Evergreen |
+|---|---|---|---|---|
+| 12 hours | 24 hours | 48 hours | 72 hours | 30 days, but × 0.35 so news comes first |
+
+Each story is scored for X, LinkedIn and Instagram, and the feed uses its best one. It also learns a little from you: saving a kind of story moves that kind up, and archiving moves it down. Tap the score on any card to see how it was worked out.
+
+All the numbers are in [`config/research-ranking.json`](config/research-ranking.json), and the formula is in [`scripts/research/rank.py`](scripts/research/rank.py). To change the numbers, copy the config file into `config/` in your data folder and edit the copy.
+
+### Tune it to your taste
+
+You don't have to guess the numbers. You can hill climb them: change one, check if the feed got closer to what you'd pick, keep it if it did, and repeat. Claude can do that for you, on days you've already collected, without running any new research.
+
+Once you have a few days of feed (a week is better), open `claude` in this folder and paste this:
+
+```text
+Tune my feed's ranking to my taste by hill climbing the numbers in research-ranking.json.
+
+Setup
+- My data folder is $FEED_DATA, or ../catalex-feed-data if that isn't set.
+- Start from config/research-ranking.json in my data folder if it exists, else the one in this repo.
+- Read scripts/research/rank.py first. Don't change it, and don't change any saved day.
+
+1. Get my taste
+- Pick about 40 stories across my saved days: some ranked high, some middle, some low.
+- Show me the headlines in random order, 10 at a time, without their scores or ranks.
+- I'll grade each one: 0 skip, 1 fine, 2 good, 3 I'd be annoyed to miss it.
+- Save my grades in my data folder as ranking-grades.json, so I can reuse them.
+
+2. Build the test
+- Write a scratch script outside this repo that re-scores saved days with any config, using
+  rank.story_parts. For each day use that day's own time (store.scored_at), the day's typical
+  values (store._typical) and the momentum saved in feed.json.
+- Check it first: with the config that made them, it should match the scores in feed.json.
+- Measure NDCG@10 per day against my grades, using graded stories only.
+- Keep about a third of the days aside. Never tune on them. If I have fewer than 3 days,
+  tell me the result is only a rough guess.
+
+3. Climb
+- Change one number at a time, up and down by about 25%. Start with fresh_weight,
+  windows_hours, weights, angle_missing, references and evergreen_factor.
+- Keep a change only if the tuning days improve and the days kept aside don't get worse.
+- Stop after a full pass with no improvement, or after 60 tries.
+- Prefer fewer changes. If a gain is tiny, leave the number alone.
+
+4. Show me, then ask
+- Show a table of each number you'd change (old, new, why), the score before and after on
+  both sets of days, and my top 10 before and after for one day.
+- If nothing clearly helped, say so and change nothing.
+- Only after I say yes, save the full config to config/research-ranking.json in my data
+  folder. Keep a dated copy of the old one if there was one.
+```
+
+If you find numbers that work better, please [share them in an issue](https://github.com/catalex-ai/catalex-feed/issues/new). I'd love to try them.
+
 ## Supported platforms
 
 | Platform | What it reads | What it needs |
@@ -121,12 +203,15 @@ Mine is about AI, because I have a problem. To change it, copy a file from `conf
 
 The agents' own instructions, in `.claude/agents/`, say "AI" too. If you want a feed about sourdough, change it there as well. Please send me the sourdough feed.
 
-## Before you blame me
+## Simple usage terms
 
-- **It uses your Claude plan, and a full run is hungry.** A run has no spending cap, only a 3-hour limit. For a small first try, open `claude` in this folder and type `/research rounds 1, hours 0.5`.
-- **Social sites don't love robots.** Automated browsing can break their terms and get an account locked. Use spare accounts, never your real one, and decide for yourself. LinkedIn is off by default.
-- **It reads, it doesn't post.** The one thing it clicks is follow (or join, or a free subscribe), from the spare accounts, with a daily limit.
-- **It can be wrong.** It links its sources, so check before you repeat something at dinner.
+I'm sharing this because it helps me every day, and I hope it helps you too. It's free to use, change and share. A few things that will help you get the most out of it:
+
+- **Start small.** It runs on your own Claude plan, and a full run uses a lot of it. There's a 3-hour limit but no spending limit. For your first try, open `claude` in this folder and type `/research rounds 1, hours 0.5`.
+- **Use spare accounts for social sites.** Automated browsing can go against a site's terms, and an account can get locked. Please don't use your main one, and have a look at each site's terms before you decide. LinkedIn is the strictest, so it's off until you turn it on.
+- **Nothing gets posted for you.** It reads, and it writes drafts you can edit. The only thing it does on social sites is follow accounts, join subreddits and take free subscriptions, from your spare accounts, with a daily limit.
+- **Check before you share.** AI gets things wrong sometimes. Every story links to its sources, so have a quick look before you repeat something.
+- **It comes as it is.** I built it for myself and I'm still improving it, so there are no guarantees. If you get stuck, [open an issue](https://github.com/catalex-ai/catalex-feed/issues/new) and I'll try to help.
 
 ## Ideas and bugs
 
