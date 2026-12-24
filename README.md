@@ -82,6 +82,10 @@ Chrome opens and takes you through the sites one by one. Sign in to each as usua
 
 The **Status** tab in the app shows each account, when you last signed in, and when research last fetched from it and used it. It also shows the Lark login that newsletters are read with, and when that ends. A red dot means an account needs you. On the Mac you can sign in from there too.
 
+### Make it yours
+
+The **About you** tab says who the feed is for: who you are, what you want more of, what you want less of, and the subjects to search for. It starts out written for people who work with AI. Change it to anything (a bakery, a bank, a football club) and switch the built-in AI sources off if you don't want them. The next run uses it. How the research is done stays the same for everyone.
+
 If a run breaks partway (the internet drops, the Mac sleeps), a red dot shows on the refresh button. **Continue** picks up where it stopped, **Repair** retries only the parts that failed, and **Start fresh** begins again. This works for a day after the run started.
 
 ### Optional extras
@@ -91,6 +95,7 @@ If a run breaks partway (the internet drops, the Mac sleeps), a red dot shows on
 | The feed on your phone | Set up Tailscale: [docs/phone.md](docs/phone.md) |
 | X, LinkedIn, Instagram, Reddit and Substack | Run `./feed login` and sign in with spare accounts: [docs/research-accounts.md](docs/research-accounts.md) |
 | Reel transcripts and voice notes | `brew install yt-dlp ffmpeg` and `uv tool install --python 3.13 mlx-whisper` (Apple silicon) |
+| A feed about your own subjects | Fill in the **About you** tab, or `about.md` in your data folder |
 | Drafts that sound like you | Fill in `voice.md` in your data folder |
 
 ## How it works
@@ -109,9 +114,9 @@ The details for each agent are in [docs/how-it-works.md](docs/how-it-works.md).
 
 ### How stories are ranked
 
-Claude judges a few things about each story, like how much people in tech would care. The order then comes from a formula, not from a model.
+Claude judges a few things about each story, like how much you'd want it, going by your About you tab. The order then comes from a formula, not from a model.
 
-<img src="docs/images/formula.png" alt="The score is the square root of virality times audience, times freshness cubed, times angle, sources, momentum and trending. Signal weights: saves and quotes 1.5, views, reposts and comments 1, likes and the top reply's likes 0.5. News stays fresh for 12 hours if it is breaking, 24 for launches and funding, 48 for regulation and opinion, 72 for reports and explainers. Full tables are in docs/ranking.md." width="100%">
+<img src="docs/images/formula.png" alt="The score is interest times the square root of virality, times freshness cubed, times angle, sources, momentum and trending. Signal weights: saves and quotes 1.5, views, reposts and comments 1, likes and the top reply's likes 0.5. News stays fresh for 12 hours if it is breaking, 24 for launches and funding, 48 for regulation and opinion, 72 for reports and explainers. Full tables are in docs/ranking.md." width="100%">
 
 I landed on these defaults after a lot of trial and error. They live in [`config/research-ranking.json`](config/research-ranking.json), and you can change any of them. Tap the score on a card to see how it was worked out, or read every number in [docs/ranking.md](docs/ranking.md).
 

@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from research import accounts, activity, failures, reel, store  # noqa: E402
+from research import about, accounts, activity, failures, reel, store  # noqa: E402
 
 CODE = Path(__file__).resolve().parents[1]      # this repo; default config and skills come from here
 STATIC = CODE / "app" / "feed"
@@ -88,9 +88,11 @@ AGENT_TOOLS = ["Agent", "SendMessage"]
 DOCS = {"research-process": "docs/how-it-works.md"}   # docs the phone can open (read only)
 
 
-def skill(command: str) -> str:
-    """--restricted loads no skills, so the job reads the research skill by path."""
-    return (f"Read .claude/skills/research/SKILL.md and follow it for this command: {command}\n\n" + UNATTENDED)
+def skill(command: str, root: Path = None) -> str:
+    """A run's prompt in two halves: how to research (the skill, read by path because --restricted loads
+    none; the same for everyone) and who it's for (About you)."""
+    return (f"Read .claude/skills/research/SKILL.md and follow it for this command: {command}\n\n"
+            + about.prompt(root) + "\n\n" + UNATTENDED)
 
 
 FORMATS = {"instagram": "an Instagram reel script under 52 seconds, with delivery cues",
@@ -849,6 +851,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(store.config("research-collections.json", [], self.root))
             if path == "/api/profiles":
                 return self.send_json(store.list_profiles(self.root))
+            if path == "/api/about":
+                return self.send_json(about.load(self.root))
             if path == "/api/accounts":
                 return self.send_json(self.accounts())
             prof = self.profile()
@@ -980,6 +984,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/transcribe":
             return self.send_json(self.transcribe())
         p = self.body_json()
+        if path == "/api/about":
+            if p.get("reset"):
+                return self.send_json(about.reset(self.root))
+            try:
+                return self.send_json(about.save(p, self.root))
+            except ValueError as e:
+                raise Refused(str(e))
         if path == "/api/mark":
             return self.send_json(self.mark(p, prof))
         if path == "/api/job":
@@ -1124,7 +1135,7 @@ class Handler(BaseHTTPRequestHandler):
             cmd = f"/research dig --platform {plat} --day {day}" + (f" --topic {tid}" if tid else "") \
                 + (f" --query {json.dumps(query)}" if query else "")
             # Agent: the dig hands the pages it finds to Haiku summarisers, like the full run
-            argv = claude(skill(cmd), m["platform_agent"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS, short=False,
+            argv = claude(skill(cmd, root), m["platform_agent"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS, short=False,
                           data=root, add_dirs=self.data_dirs(), budget=BUDGET_USD["dig"])
             return jobs.start(f"dig:{plat}", kind, prof,
                               {"platform": plat, "topic_id": tid, "target": tid, "day": day, "query": query},
@@ -1132,7 +1143,7 @@ class Handler(BaseHTTPRequestHandler):
                               busy=f"A dig on {PLATFORM_NAMES[plat]} is already running for something else; "
                                    "try again when it's done.")
         if kind == "followmore":
-            argv = claude(skill("/research follow --count 20"), m["followmore"], LONG_TOOLS, RESEARCH_TOOLS, short=False,
+            argv = claude(skill("/research follow --count 20", root), m["followmore"], LONG_TOOLS, RESEARCH_TOOLS, short=False,
                           data=root, add_dirs=self.data_dirs(), budget=BUDGET_USD["followmore"])
             return jobs.start("followmore", kind, prof, {}, argv, LONG, lambda text, sid: None)
         if kind == "refresh":
@@ -1152,7 +1163,7 @@ class Handler(BaseHTTPRequestHandler):
             cmd = f"/research {mode} --day {day}" if mode != "fresh" else (
                    f"/research --day {day} (limits: rounds {REFRESH_ROUNDS}, min_rounds {REFRESH_MIN_ROUNDS}, "
                    f"hours {REFRESH_HOURS}, topic_agents {REFRESH_TOPIC_AGENTS})")
-            argv = claude(skill(cmd), m["orchestrator"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS,
+            argv = claude(skill(cmd, root), m["orchestrator"], LONG_TOOLS + AGENT_TOOLS, RESEARCH_TOOLS + AGENT_TOOLS,
                           short=False, data=root, add_dirs=self.data_dirs(), session=str(uuid.uuid4()))
             return jobs.start("refresh", kind, prof, {"day": day, "mode": mode}, argv, REFRESH, lambda text, sid: None,
                               guard=lambda last: self.no_run_going(day, last))

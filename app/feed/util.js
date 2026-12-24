@@ -221,6 +221,22 @@ function accountsHtml({ accounts = [], login = null, local = false, lark = null 
 // A dot on the tab: an account in use (or Lark) was signed out, or none has been set up yet.
 const accountsNeedYou = ({ accounts = [], lark = null }) => (!!lark && lark.state === "signed_out") || accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
 
-const api = { runChoices, activityHtml, accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
+// About you: the reader's half of the research prompt.
+const ABOUT = [
+  ["who", "Who you are", "Your work, what you know, and why you read this feed."],
+  ["more", "More of", "What you'd be annoyed to miss: subjects, kinds of story, people, companies."],
+  ["less", "Less of", "What you'd scroll past. Most of it ends up at the bottom, or hidden."],
+  ["subjects", "Subjects to search for", "Up to 12, with commas between them. Each run searches for these."]];
+function aboutHtml(a) {
+  return `<form class="about" id="aboutForm">
+    <p class="acct-intro">Research reads this to choose and rank your stories. Everyone who uses this feed shares it. ${a.default ? "This is the starting point, written for people who work with AI: make it yours." : ""}</p>
+    ${ABOUT.map(([k, label, help]) => `<label class="about-f"><span>${label}</span><small id="ab-${k}">${help}</small><textarea name="${k}" maxlength="2000" rows="${k === "subjects" ? 2 : 4}" aria-describedby="ab-${k}">${esc(a[k] || "")}</textarea></label>`).join("")}
+    <label class="about-c"><input type="checkbox" name="ai_sources"${a.ai_sources ? " checked" : ""}><span>Also read the built-in AI sources<small>Techmeme, OpenAI, Hugging Face, AI subreddits, GitHub trending and others. Turn this off if your feed isn't about AI.</small></span></label>
+    <div class="about-go"><button type="submit" class="acct-go needs-net">Save</button>${a.default ? "" : `<button type="button" class="about-reset needs-net" data-act="about-reset">Back to the starting text</button>`}</div>
+    <p class="acct-note">It counts from the next Refresh. Stories you already have keep their order.</p>
+  </form>`;
+}
+
+const api = { aboutHtml, runChoices, activityHtml, accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.FeedUtil = api;
 })(this);

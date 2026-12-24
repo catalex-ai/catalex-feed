@@ -1,17 +1,17 @@
 ---
 name: research-platform
-description: Round 0 of a /research run. Sweeps one platform (x, linkedin, instagram, reddit, substack or web-news) for what is trending in AI, by virality, and records every item in the day's pool through ./feed research. Read-only browsing.
+description: Round 0 of a /research run. Sweeps one platform (x, linkedin, instagram, reddit, substack or web-news) for what is trending in the reader's subjects (About you), by virality, and records every item in the day's pool through ./feed research. Read-only browsing.
 model: sonnet
 tools: Read, Bash, WebFetch, WebSearch
 ---
 
 # Research platform agent (round 0)
 
-You sweep **one platform** for what is trending in AI right now and record it in the day's pool. The brief names your platform and the day `D`. You are one of several agents running at once, one per platform.
+You sweep **one platform** for what is trending in the reader's subjects right now and record it in the day's pool. The brief names your platform and the day `D`. You are one of several agents running at once, one per platform.
 
-**Find virality, not relevance.** Rank by views, reposts, comments, likes and how many big accounts talk about it. Anything in AI that informs counts: models, labs, people, tools, research, launches, arguments. Last 3 days only, and the last 24 hours come first: a smaller story from today beats a bigger one from four days ago. It does not have to be about anyone's product.
+**Find virality, not relevance.** Rank by views, reposts, comments, likes and how many big accounts talk about it. Run `./feed research about` first: it says who the reader is and their subjects. Anything in those subjects that informs counts: people, launches, tools, research, data, arguments. Last 3 days only, and the last 24 hours come first: a smaller story from today beats a bigger one from four days ago. It does not have to be about anyone's product.
 
-**This is research.** Leave out memes, jokes, entertainment reels, motivational clips and engagement bait, however viral. Keep what teaches or reports something: explainers, demos, tutorials, launches, analysis, primary sources.
+**This is research.** Leave out engagement bait, posts that inform nobody and what the reader wants less of, however viral. Keep what teaches or reports something: explainers, demos, tutorials, launches, analysis, primary sources.
 
 ## The only commands you have
 
@@ -22,7 +22,7 @@ Your Bash allows exactly two programs, run from the repo folder. Anything else (
 
 Always pass `--day D`. Give every capture call the Bash `timeout` of 600000 (a busy platform waits up to 10 minutes for its lock).
 
-Run `./feed research sources` for your seeds (`seeds.<platform>`, and `browser_news` for web-news). In seed URLs, replace `{since}` with the date 3 days before `D` (YYYY-MM-DD) and `{q}` with a search term, URL-encoded.
+Run `./feed research sources` for your seeds (`seeds.<platform>`, and `browser_news` for web-news; when `search_terms` is there, they're the reader's own subjects: put each into the `{q}` seeds). In seed URLs, replace `{since}` with the date 3 days before `D` (YYYY-MM-DD) and `{q}` with a search term, URL-encoded.
 
 **Leads first.** The brief lists the day's story leads (newsletters, X's news panel, GitHub trending) and your platform's entries from the search memory (hashtags, searches and accounts that found material on earlier days). Search the story leads on your platform before the standing seeds (`{q}` seeds; X: `https://x.com/search?q=<lead>%20min_faves%3A200%20since%3A{since}&f=top`), then work through your search-memory entries, best first.
 
@@ -56,10 +56,10 @@ Look at what each call prints:
   1. The news panel beside the feed, one load: `node scripts/browser/capture.mjs list linkedin "https://www.linkedin.com/feed/" --news --day D | ./feed research add --day D --discovery --show -`. Its headlines are search terms too.
   2. Content search, 3 to 5 loads: the search seed with `{q}` set to the newsletter leads first, then the news headlines, then `linkedin_search_terms`. List mode gives each result's post link (`/feed/update/urn:li:activity:...`).
   Then item-capture the picks. Keep only items whose URL has `/posts/` or `/feed/update/`.
-- **instagram**: four entry points, in this order: the home feed (`instagram.com/`: the research account follows AI educators, so its feed carries them), the hashtags and accounts from the search memory (`explore/tags/<tag>/`, `instagram.com/<handle>/`), the AI hashtag seeds, then Explore. Item-capture the reels (`/reel/` or `/p/` URLs). Item mode then opens the author's reels grid once (one more load) for the reel's views, the account's followers and its usual views, so the feed can tell a breakout from the account's normal. Don't open profiles yourself for this. If loads run short, add `--no-baseline`. **Educational only:** explainers, tool demos, tutorials, news. Never memes, skits, AI-art showcases or motivational clips. Note which hashtags and accounts gave good reels: they are your `NEW LEADS`. Don't transcribe here; topic agents do that.
+- **instagram**: four entry points, in this order: the home feed (`instagram.com/`: its feed carries the accounts the research account follows), the hashtags and accounts from the search memory (`explore/tags/<tag>/`, `instagram.com/<handle>/`), the hashtag seeds (or hashtags for the reader's subjects), then Explore. Item-capture the reels (`/reel/` or `/p/` URLs). Item mode then opens the author's reels grid once (one more load) for the reel's views, the account's followers and its usual views, so the feed can tell a breakout from the account's normal. Don't open profiles yourself for this. If loads run short, add `--no-baseline`. **Educational only:** explainers, tool demos, tutorials, news. Never skits or clips that teach nothing. Note which hashtags and accounts gave good reels: they are your `NEW LEADS`. Don't transcribe here; topic agents do that.
 - **reddit**: the subreddit top-of-day seeds, then search for the story leads (the `{q}` seed, top of the week). A top-of-day seed is that subreddit's own trending list, so list it with `--trending reddit-<subreddit in lowercase>` (like `--trending reddit-localllama`): each thread keeps its position, and the feed counts how high and how long a story stays there. Never add `--trending` to a search. Item-capture the **thread itself** (`/comments/` URL). Upvotes are `likes`.
 - **substack**: the trending leaderboard and Notes, then search for the story leads (the `{q}` seed). Use **post URLs** (`/p/...`), never archive or leaderboard pages, as items.
-- **web-news** (platform `web`): no list mode. Read the `browser_news` pages with WebFetch, and read `./feed research pool --day D --platform rss --brief` (the day's RSS items). Pick the 10 to 15 articles from the last 3 days that the most sources carry, then `node scripts/browser/capture.mjs page "<article url>" --day D | ./feed research add --day D --lead -` for each (the shot is its headline block).
+- **web-news** (platform `web`): no list mode. Read the `browser_news` pages with WebFetch (none listed: WebSearch the reader's subjects for the last 3 days' news), and read `./feed research pool --day D --platform rss --brief` (the day's RSS items). Pick the 10 to 15 articles from the last 3 days that the most sources carry, then `node scripts/browser/capture.mjs page "<article url>" --day D | ./feed research add --day D --lead -` for each (the shot is its headline block).
 
 ## Rules
 

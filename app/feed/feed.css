@@ -496,3 +496,14 @@ body.offline .needs-net{opacity:.4}
 .acct-note{color:var(--mute);font-size:13.5px;line-height:1.45}
 .acct-go{align-self:flex-start;min-height:44px;padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14.5px;font-weight:500}
 .acct-go:disabled{opacity:.4}
+
+/* about you */
+.about{display:flex;flex-direction:column;gap:22px;padding-bottom:24px}
+.about-f{display:flex;flex-direction:column;gap:6px}
+.about-f span,.about-c span{font-size:16px;font-weight:500}
+.about small{display:block;font-size:13.5px;font-weight:400;line-height:1.45;color:var(--mute)}
+.about textarea{width:100%;padding:13px 15px;border:1px solid var(--edge);border-radius:18px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;line-height:1.5;resize:vertical;field-sizing:content;min-height:3.4em}
+.about-c{display:flex;gap:12px;align-items:flex-start}
+.about-c input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+.about-go{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.about-reset{color:var(--mute);font-size:14.5px;padding:10px 4px;text-decoration:underline;text-underline-offset:3px}

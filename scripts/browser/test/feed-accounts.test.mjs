@@ -58,10 +58,10 @@ test("signed in shows at once, while Chrome is still closing", () => {
 const lark = (state, more = {}) => page([acc("x", "signed_in")], { lark: { state, last_login: null, expires: null, last_fetched: null, found: null, error: null, ...more } });
 
 test("Lark shows its login, when it ends, and the last read", () => {
-  const h = lark("signed_in", { last_login: "2026-12-24T10:00:00Z", expires: "2026-12-31T10:00:00Z", last_fetched: "2026-12-25T10:00:00Z", found: 1 });
+  const h = lark("signed_in", { last_login: "2026-12-24T10:00:00Z", expires: "2026-12-31T10:00:00Z", last_fetched: "2026-11-25T10:00:00Z", found: 1 });
   assert.match(h, /Newsletters \(Lark\)/);
   assert.match(h, /Login ends<\/dt><dd>31 Dec/);
-  assert.match(h, /Last read<\/dt><dd>25 Dec/);
+  assert.match(h, /Last read<\/dt><dd>25 Nov/);
   assert.match(h, /found 1 newsletter\./);
   assert.doesNotMatch(h, /data-p="lark"/);          // signing in happens in Terminal
 });

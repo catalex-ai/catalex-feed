@@ -397,6 +397,12 @@ def cmd_research_add(a):
             print(json.dumps(it, ensure_ascii=False))
 
 
+def cmd_research_shotless(a):
+    _, store = _research()
+    for tid, url in store.shotless(_rday(a), a.top, root=store.ROOT):
+        print(f"{tid} | {url}")
+
+
 def cmd_research_check(a):
     _, store = _research()
     if a.ok == a.bad:
@@ -430,6 +436,11 @@ def cmd_research_topics(a):
         store.run_state(day, root=store.ROOT, mapped_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
         print(f"{r['topics']} topics" + (f"; dropped (no pool items): {', '.join(r['dropped'])}" if r["dropped"] else ""))
         return
+    if a.brief:                 # every headline in one go: a job can't read a longer output back
+        for t in store.load_topics(day, root=store.ROOT):
+            how = t.get("interest") if t.get("interest") is not None else "judged"
+            print(f"{t['id']} | {how if t.get('fit') is not None else 'new'} | {t.get('headline')}" + (f" | {t['theme']}" if t.get("theme") else ""))
+        return
     scores = {e["id"]: e for e in json.loads((store.day_dir(day, store.ROOT) / "feed.json").read_text() or "[]")} \
         if (store.day_dir(day, store.ROOT) / "feed.json").is_file() else {}
     pool = store.load_pool(day, root=store.ROOT)
@@ -444,7 +455,7 @@ def cmd_research_topics(a):
                           "researched": bool(t.get("research_md")),
                           "theme": t.get("theme"), "kind": t.get("kind"), "event_at": t.get("event_at"),
                           "fits": sorted((t.get("fit") or {}).keys()) if t.get("fit") is not None else None,
-                          "audience": t.get("audience"), "confidence": t.get("confidence"),
+                          "interest": t.get("interest"), "audience": t.get("audience"), "confidence": t.get("confidence"),
                           "judged": t.get("fit") is not None}, ensure_ascii=False))
 
 
@@ -631,9 +642,16 @@ def cmd_research_reel(a):
 
 
 def cmd_research_sources(a):
-    """The sources in force: the data folder's config/research-sources.json if it has one, else this repo's."""
-    _, store = _research()
-    print(json.dumps(store.config("research-sources.json", {}), indent=1, ensure_ascii=False))
+    """The sources in force: the data folder's config/research-sources.json if it has one, else this repo's,
+    with the subjects from About you."""
+    from research import about
+    print(json.dumps(about.sources(), indent=1, ensure_ascii=False))
+
+
+def cmd_research_about(a):
+    """Who the feed is for: the reader's half of the prompt (about.md in the data folder)."""
+    from research import about
+    print(about.prompt())
 
 
 # ---------------------------------------------------------------- cli
@@ -679,6 +697,8 @@ def main(argv=None):
     s.add_argument("--topics", help="comma-separated topic ids to tag every item with")
     s.add_argument("--show", action="store_true", help="print each added item, briefly")
     s.set_defaults(f=cmd_research_add)
+    s = rs.add_parser("shotless", help="top stories no card can show yet, each with a page to photograph"); s.add_argument("--day")
+    s.add_argument("--top", type=int, default=30); s.set_defaults(f=cmd_research_shotless)
     s = rs.add_parser("check", help="record a shot check: --ok keeps the shot, --bad clears it"); s.add_argument("item_id"); s.add_argument("--day")
     s.add_argument("--ok", action="store_true"); s.add_argument("--bad", action="store_true"); s.set_defaults(f=cmd_research_check)
     s = rs.add_parser("pool", help="print pool items as JSON lines"); s.add_argument("--day"); s.add_argument("--topic"); s.add_argument("--platform")
@@ -688,6 +708,7 @@ def main(argv=None):
     s.set_defaults(f=cmd_research_pool)
     s = rs.add_parser("topics", help="print the day's topics, or --set them from a JSON list (FILE or -)"); s.add_argument("--day")
     s.add_argument("--set", metavar="FILE"); s.add_argument("--partial", action="store_true", help="update only the topics given")
+    s.add_argument("--brief", action="store_true", help="one line each: id | interest, or new | headline | theme")
     s.add_argument("--absorb", action="store_true", help="add items tagged with a topic (add --topics) to its item_ids"); s.set_defaults(f=cmd_research_topics)
     s = rs.add_parser("run", help="the run's state (run.json): --start, --round N, --note TEXT, --end"); s.add_argument("--day")
     s.add_argument("--start", action="store_true"); s.add_argument("--end", action="store_true"); s.add_argument("--round", type=int)
@@ -711,6 +732,7 @@ def main(argv=None):
     s = rs.add_parser("status", help="counts for the day"); s.add_argument("--day"); s.set_defaults(f=cmd_research_status)
     s = rs.add_parser("reel", help="transcribe a reel in the pool (keeps frames, deletes the video)"); s.add_argument("item_id"); s.add_argument("--day"); s.set_defaults(f=cmd_research_reel)
 
+    s = rs.add_parser("about", help="print who the feed is for (About you)"); s.set_defaults(f=cmd_research_about)
     s = rs.add_parser("sources", help="print the sources in force (seeds, feeds, limits)"); s.set_defaults(f=cmd_research_sources)
 
     a = p.parse_args(argv)
