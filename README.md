@@ -4,7 +4,7 @@
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Ranking](#how-stories-are-ranked) · [Platforms](#supported-platforms) · [Make it yours](#make-it-yours) · [Usage terms](#simple-usage-terms)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png"><img src="docs/images/hero-light.png" alt="Three phones showing the feed: a stack of story cards, the back of a card with the research, and a draft post" width="100%"></picture>
+<img src="docs/images/hero.png" alt="Three phones showing the feed: a stack of story cards, the back of a card with the research, and a draft post" width="100%">
 
 ## Why I built it
 
@@ -32,10 +32,10 @@ A lot of people asked me if they could use it too, so here it is.
 
 <table>
 <tr>
-<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/feed-dark.png"><img src="docs/images/feed-light.png" alt="The feed: a card about a robot dog that helps with the crossword" width="100%"></picture></td>
-<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flip-dark.png"><img src="docs/images/flip-light.png" alt="The back of the card: where it was found, why it fits and what happened" width="100%"></picture></td>
-<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/draft-dark.png"><img src="docs/images/draft-light.png" alt="A saved story with a draft post for X" width="100%"></picture></td>
-<td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/follow-dark.png"><img src="docs/images/follow-light.png" alt="Suggested accounts to follow, each with a reason" width="100%"></picture></td>
+<td width="25%"><img src="docs/images/feed-light.png" alt="The feed: a card about a robot dog that helps with the crossword" width="100%"></td>
+<td width="25%"><img src="docs/images/flip-light.png" alt="The back of the card: where it was found, why it fits and what happened" width="100%"></td>
+<td width="25%"><img src="docs/images/draft-light.png" alt="A saved story with a draft post for X" width="100%"></td>
+<td width="25%"><img src="docs/images/follow-light.png" alt="Suggested accounts to follow, each with a reason" width="100%"></td>
 </tr>
 <tr>
 <td align="center"><b>Cards</b><br>One story each, ranked</td>
@@ -79,7 +79,7 @@ It works straight away with RSS, GitHub trending and the web. A short test run o
 
 ## How it works
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-flows-dark.png"><img src="docs/images/how-it-flows-light.png" alt="Posts from X, LinkedIn, Instagram, Reddit, Substack, RSS, newsletters, GitHub and the web go through five steps: sweep, map, dig, check and rank. The result is a stack of cards on your phone." width="100%"></picture>
+<img src="docs/images/workflow.png" alt="Posts from X, LinkedIn, Instagram, Reddit, Substack, RSS, newsletters, GitHub and the web go through five steps: sweep, map, dig, check and rank. The result is a stack of cards on your phone." width="100%">
 
 You own your feed. Everything it needs is in this repo, and it runs standalone on your own computer. The agents are Claude Code, on your own Claude plan.
 
@@ -87,7 +87,7 @@ You own your feed. Everything it needs is in this repo, and it runs standalone o
 
 This is what happens after you tap **Start research**. The label on each step shows who does it: plain code, or a Claude model.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/full-run-dark.png"><img src="docs/images/full-run-light.png" alt="The full run in four parts. 1, Collect: start from RSS, newsletters, GitHub trending and news panels, sweep each platform, then map posts into stories. 2, Dig, for 3 to 6 rounds and up to 3 hours: read the linked pages, update the stories, find the gaps, chase them, and repeat. 3, Rank: a formula scores each story and builds your feed. 4, Open: flip a card and ask about it, or create a draft and have it verified." width="100%"></picture>
+<img src="docs/images/research-run.png" alt="The full run in four parts. 1, Collect: start from RSS, newsletters, GitHub trending and news panels, sweep each platform, then map posts into stories. 2, Dig, for 3 to 6 rounds and up to 3 hours: read the linked pages, update the stories, find the gaps, chase them, and repeat. 3, Rank: a formula scores each story and builds your feed. 4, Open: flip a card and ask about it, or create a draft and have it verified." width="100%">
 
 The details for each agent are in [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -95,7 +95,7 @@ The details for each agent are in [docs/how-it-works.md](docs/how-it-works.md).
 
 Claude judges a few things about each story, like how much people in tech would care. The order then comes from a formula, not from a model.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ranking-dark.png"><img src="docs/images/ranking-light.png" alt="The score is the square root of virality times audience, times freshness cubed, times angle, sources, momentum and trending. Signal weights: saves and quotes 1.5, views, reposts and comments 1, likes and the top reply's likes 0.5. News stays fresh for 12 hours if it is breaking, 24 for launches and funding, 48 for regulation and opinion, 72 for reports and explainers. Full tables are in docs/ranking.md." width="100%"></picture>
+<img src="docs/images/formula.png" alt="The score is the square root of virality times audience, times freshness cubed, times angle, sources, momentum and trending. Signal weights: saves and quotes 1.5, views, reposts and comments 1, likes and the top reply's likes 0.5. News stays fresh for 12 hours if it is breaking, 24 for launches and funding, 48 for regulation and opinion, 72 for reports and explainers. Full tables are in docs/ranking.md." width="100%">
 
 I landed on these defaults after a lot of trial and error. They live in [`config/research-ranking.json`](config/research-ranking.json), and you can change any of them. Tap the score on a card to see how it was worked out, or read every number in [docs/ranking.md](docs/ranking.md).
 
