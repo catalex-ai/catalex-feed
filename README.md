@@ -43,29 +43,25 @@ A lot of people asked me if they could use it too, so here it is.
 
 ## How it works
 
-```
-   starting points          RSS, GitHub trending, newsletters, what worked yesterday
-         │
-         ▼
-   the sweep                one agent per platform goes and looks (so you don't)
-         │
-         ▼
-   the map                  "these 14 posts are the same story", merged into one
-         │
-         ▼
-   the deep dive            agents chase sources, numbers and critics, for at least 3 rounds
-         │
-         ▼
-   the fact-checky bit      every screenshot is checked before it can lead a card
-         │
-         ▼
-   the ranking              a fixed formula in rank.py. Read it, change it, argue with it
-         │
-         ▼
-   your phone
-```
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png"><img src="docs/images/how-it-works-light.png" alt="Posts from X, LinkedIn, Instagram, Reddit, Substack, RSS, newsletters, GitHub and the web go through five steps: sweep, map, dig, check and rank. The result is a stack of cards on your phone." width="100%"></picture>
 
 The agents are Claude Code, running on your own computer with your own Claude plan. There's no server of mine in the middle, and I can't see your feed. The long version is in [docs/how-it-works.md](docs/how-it-works.md).
+
+## Supported platforms
+
+| Platform | What it reads | What it needs |
+|---|---|---|
+| X | Today's News, the home timeline, search | A spare account |
+| LinkedIn | The LinkedIn News panel, post search | A spare account, and [switching it on](docs/research-accounts.md) |
+| Instagram | The home feed, Explore, hashtags, accounts | A spare account |
+| Reddit | Top posts of the day in AI subreddits, search | A spare account |
+| Substack | The trending leaderboard, Notes, search | A spare account |
+| GitHub | Trending repos | Nothing |
+| RSS and news sites | Hacker News, Techmeme, arXiv, The Verge, TechCrunch, the OpenAI, Anthropic and DeepMind blogs, and more | Nothing |
+| Newsletters | The ones you subscribe to | A Lark mailbox (optional) |
+| The open web | Any page a story links to, plus web search | Nothing |
+
+Missing one you use? [Open an issue](https://github.com/catalex-ai/catalex-feed/issues/new) and tell me.
 
 ## Get it running
 
@@ -123,6 +119,12 @@ The agents' own instructions, in `.claude/agents/`, say "AI" too. If you want a 
 - **Social sites don't love robots.** Automated browsing can break their terms and get an account locked. Use spare accounts, never your real one, and decide for yourself. LinkedIn is off by default.
 - **It reads, it doesn't post.** The one thing it clicks is follow (or join, or a free subscribe), from the spare accounts, with a daily limit.
 - **It can be wrong.** It links its sources, so check before you repeat something at dinner.
+
+## Ideas and bugs
+
+Enhancements are welcome. If you want a new platform, a better way to rank things, or something is broken, [open an issue](https://github.com/catalex-ai/catalex-feed/issues/new) and tell me what you'd like and how you'd use it.
+
+Pull requests are only open to the CatalEx team for now, so an issue is the best way to get something in. You're also free to fork it and make it your own.
 
 ## Tests
 
