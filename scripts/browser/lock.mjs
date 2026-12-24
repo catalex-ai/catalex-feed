@@ -69,7 +69,10 @@ export function acquire(platform) {
   return null;
 }
 
-const SKIP = new Set(["Cache", "Code Cache", "GPUCache"]);
+const SKIP = new Set(["GPUCache"]);
+// The page cache goes with a new copy: with an empty one, a site's scripts are all fetched again, and when
+// that is slow X's home page never gets past its placeholders. Later copies keep the cache they built.
+const CACHES = ["Cache", "Code Cache"];
 export const profileDir = platform => join(configDir(), `research-browser-${platform}`);
 
 export const hasBaseProfile = () => existsSync(join(configDir(), "research-browser"));
@@ -82,9 +85,10 @@ export function syncProfile(platform, { fresh = false } = {}) {
   const marker = join(dst, ".synced-at");
   let last = 0; try { last = +readFileSync(marker, "utf8"); } catch {}
   if (!fresh && existsSync(dst) && last && Date.now() - last < 24 * 3600 * 1000) return { copied: false, dst };
+  const keep = new Set(CACHES.filter(c => existsSync(join(dst, "Default", c))).map(c => join(src, "Default", c)));
   cpSync(src, dst, {
     recursive: true, force: true,
-    filter: p => { const b = basename(p); return !(b.startsWith("Singleton") || b.endsWith(".lock") || SKIP.has(b)); },
+    filter: p => { const b = basename(p); return !(b.startsWith("Singleton") || b.endsWith(".lock") || SKIP.has(b) || keep.has(p)); },
   });
   writeFileSync(marker, String(Date.now()));
   return { copied: true, dst };

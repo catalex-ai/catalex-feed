@@ -93,3 +93,20 @@ test("a new sign-in reaches the research copy, now or on its next capture if it 
   assert.equal(existsSync(join(profileDir("x"), ".synced-at")), false);           // the next capture copies it
   lock.release();
 });
+
+test("a new copy starts with the browser's cache; a later one keeps its own", () => {
+  const base = join(configDir(), "research-browser", "Default"), copy = join(profileDir("reddit"), "Default");
+  mkdirSync(join(base, "Cache"), { recursive: true });
+  mkdirSync(join(base, "GPUCache"), { recursive: true });
+  writeFileSync(join(base, "Cache", "f"), "base");
+  writeFileSync(join(base, "GPUCache", "f"), "base");
+  writeFileSync(join(base, "Cookies"), "1");
+  refreshCopy("reddit");
+  assert.equal(readFileSync(join(copy, "Cache", "f"), "utf8"), "base");   // without it X's home page may never load
+  assert.equal(existsSync(join(copy, "GPUCache")), false);
+  writeFileSync(join(copy, "Cache", "f"), "its own, newer");
+  writeFileSync(join(base, "Cookies"), "2");
+  refreshCopy("reddit");
+  assert.equal(readFileSync(join(copy, "Cache", "f"), "utf8"), "its own, newer");
+  assert.equal(readFileSync(join(copy, "Cookies"), "utf8"), "2");
+});
