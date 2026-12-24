@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from . import store
+from . import accounts, failures, store
 
 UA = "Mozilla/5.0"
 SUMMARY_MAX = 1000
@@ -101,6 +101,12 @@ def parse_feed(xml: str, source: str) -> list:
     return out
 
 
+def _source_failed(day, name, why, root):
+    """For Repair, unless it would only fail again (a feed that's gone)."""
+    if failures.transient(why):
+        failures.fail(day, f"source|{name}", why, root)
+
+
 def rss(day, since_hours=72, root=None, now=None) -> int:
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=since_hours)
@@ -110,7 +116,9 @@ def rss(day, since_hours=72, root=None, now=None) -> int:
             got = parse_feed(_fetch(f["url"]), f["name"])
         except Exception as e:  # one bad feed never stops the rest
             print(f"rss: skipped {f['name']}: {e}", file=sys.stderr)
+            _source_failed(day, f"rss|{f['name']}", f"{type(e).__name__}: {e}", root)
             continue
+        failures.fixed(day, f"source|rss|{f['name']}", root)
         for it in got:
             if it["posted_at"] and datetime.fromisoformat(it["posted_at"]) >= cutoff:
                 items.append(it)
@@ -143,6 +151,21 @@ def _need(data, key, what):
 
 
 def newsletters(day, days=3, root=None) -> int:
+    """Read newsletters from the Lark inbox, and note how it went for the Status tab."""
+    where = root or store.ROOT
+    try:
+        added, found = _newsletters(day, days, root)
+    except RuntimeError as e:
+        accounts.record_lark(where, error=str(e))
+        if accounts.lark(where)["state"] != "none":          # never set up is a choice, not a failure
+            failures.fail(day, "source|newsletters", e, root)
+        raise
+    accounts.record_lark(where, found)
+    failures.fixed(day, "source|newsletters", root)
+    return added
+
+
+def _newsletters(day, days, root) -> tuple:
     """Read newsletters from the Lark inbox. Only read calls are used (+triage to list,
     +messages --html=false for bodies): nothing marks mail read, moves it or sends.
     Real shapes (lark-cli 1.0.99): +triage -> {messages:[{message_id, from, subject, date}]};
@@ -173,7 +196,7 @@ def newsletters(day, days=3, root=None) -> int:
                 "links": list(dict.fromkeys(LINK_RE.findall(body)))[:60],
                 "author": m.get("from", ""), "source": "newsletter",
             })
-    return store.add_items(day, items, root=root)
+    return store.add_items(day, items, root=root), len(items)
 
 
 TRENDING = "https://github.com/trending?since={since}"
@@ -219,7 +242,9 @@ def github_trending(day, root=None, since=("daily", "weekly")) -> int:
             got = parse_trending(_fetch(TRENDING.format(since=s)), s)
         except Exception as e:  # one failed page never stops the other
             print(f"github: skipped {s}: {e}", file=sys.stderr)
+            _source_failed(day, f"github|{s}", f"{type(e).__name__}: {e}", root)
             continue
+        failures.fixed(day, f"source|github|{s}", root)
         for it in got:
             if it["url"] not in seen:
                 seen.add(it["url"]); items.append(it)

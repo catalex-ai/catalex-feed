@@ -80,7 +80,9 @@ These need an account each, so make spare ones first. Then run:
 
 Chrome opens and takes you through the sites one by one. Sign in to each as usual, or press Enter in the terminal to skip it. At the end it lists what's signed in, and the next research run uses those accounts. You can run it again at any time: it only asks about sites that aren't signed in. For just one, name it: `./feed login x`.
 
-The **Status** tab in the app shows each account, when you last signed in, and when research last fetched from it and used it. A red dot means an account needs you. On the Mac you can sign in from there too.
+The **Status** tab in the app shows each account, when you last signed in, and when research last fetched from it and used it. It also shows the Lark login that newsletters are read with, and when that ends. A red dot means an account needs you. On the Mac you can sign in from there too.
+
+If a run breaks partway (the internet drops, the Mac sleeps), a red dot shows on the refresh button. **Continue** picks up where it stopped, **Repair** retries only the parts that failed, and **Start fresh** begins again. This works for a day after the run started.
 
 ### Optional extras
 

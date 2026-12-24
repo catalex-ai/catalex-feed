@@ -448,16 +448,30 @@ def cmd_research_topics(a):
                           "judged": t.get("fit") is not None}, ensure_ascii=False))
 
 
+FRESH = ("continued_at", "hours_used", "stopped", "done", "agents", "agents_before", "session")
+
+
 def cmd_research_run(a):
     _, store = _research()
+    from research import failures
+    session = os.environ.get("FEED_SESSION")
+    if a.go_on:
+        try:
+            failures.continue_run(_rday(a), root=store.ROOT, session=session)
+        except ValueError as e:
+            die(str(e))
+    if a.done and not re.fullmatch(r"sweep:[\w-]{1,40}", a.done):
+        die("--done is sweep:PLATFORM (e.g. sweep:reddit)")
     updates = {"limits": {"rounds": a.rounds, "min_rounds": a.min_rounds, "hours": a.hours, "topic_agents": a.topic_agents},
-               "round": a.round, "note": a.note}
+               "round": a.round, "note": a.note, "done": a.done}
     if a.start:
         updates["started"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         updates["round"] = a.round if a.round is not None else 0
         defaults = {"rounds": 6, "min_rounds": 3, "hours": 3, "topic_agents": 6}
         updates["limits"] = {k: v if v is not None else defaults[k] for k, v in updates["limits"].items()}
         updates["limits"]["min_rounds"] = min(updates["limits"]["min_rounds"], updates["limits"]["rounds"])
+        updates["drop"] = FRESH              # nothing of an earlier run that day
+        updates["session"] = session
     if a.end:
         updates["ended"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     if a.agent:
@@ -469,8 +483,36 @@ def cmd_research_run(a):
     now = dt.datetime.now(dt.timezone.utc)
     j["now"] = now.isoformat(timespec="seconds")
     if j.get("started"):
-        j["elapsed_hours"] = round((now - dt.datetime.fromisoformat(j["started"])).total_seconds() / 3600, 2)
+        j["elapsed_hours"] = store.run_hours(j, now)
+    if a.go_on:
+        j["resume"] = failures.resume_point(_rday(a), store.ROOT)
     print(json.dumps(j, indent=1))
+
+
+def cmd_research_failures(a):
+    _, store = _research()
+    from research import failures
+    day, root = _rday(a), store.ROOT
+    for flag in (a.fail, a.fixed):
+        if flag and not re.fullmatch(rf"({'|'.join(failures.ROLES)}):[\w.:-]{{1,80}}", flag):
+            die(f"Name the part as ROLE:NAME, ROLE one of {', '.join(failures.ROLES)} (e.g. topic:grok-bots, sweep:reddit)")
+    if a.fail:
+        failures.fail(day, a.fail.replace(":", "|", 1), a.why, root)
+    if a.fixed:
+        failures.fixed(day, a.fixed.replace(":", "|", 1), root)
+    if a.repair:
+        store.run_state(day, root=root, session=os.environ.get("FEED_SESSION"))
+        failures.start_repair(day, root)
+    fs = failures.listing(day, root)
+    todo = [f for f in fs if f["state"] == "open"]
+    print(f"{len(todo)} to repair" if todo else "Nothing to repair")
+    done = set()
+    for f in todo:
+        print(f"\n{f['key']}\n  failed: {f['why']}" + (f"\n  again:  {f['retry']}" if f["retry"] not in done else "\n  again:  the same command as above"))
+        done.add(f["retry"])
+    for f in fs:
+        if f["state"] != "open":
+            print(f"\n{f['key']}: {'a person has to sign in first' if f['state'] == 'waiting' else 'given up after 3 repairs'}, leave it")
 
 
 def cmd_research_follows(a):
@@ -651,8 +693,14 @@ def main(argv=None):
     s.add_argument("--start", action="store_true"); s.add_argument("--end", action="store_true"); s.add_argument("--round", type=int)
     s.add_argument("--rounds", type=int); s.add_argument("--min-rounds", type=int); s.add_argument("--hours", type=float)
     s.add_argument("--topic-agents", type=int); s.add_argument("--note")
+    s.add_argument("--continue", dest="go_on", action="store_true", help="pick up a run that died; prints where (`resume`)")
+    s.add_argument("--done", metavar="sweep:PLATFORM", help="this platform's sweep is finished: a continued run skips it")
     s.add_argument("--agent", metavar="ROLE:KEY=ID", help="remember which agent works a story, platform or job, to continue it next round")
     s.set_defaults(f=cmd_research_run)
+    s = rs.add_parser("failures", help="what failed in the day's run and how to retry it"); s.add_argument("--day")
+    s.add_argument("--repair", action="store_true", help="start a repair pass, then list")
+    s.add_argument("--fail", metavar="ROLE:NAME", help="log a part that failed, with --why"); s.add_argument("--why")
+    s.add_argument("--fixed", metavar="ROLE:NAME", help="that part is done now"); s.set_defaults(f=cmd_research_failures)
     s = rs.add_parser("follows", help="list follow suggestions, or --add new ones from a JSON list (FILE or -)"); s.add_argument("--day")
     s.add_argument("--add", metavar="FILE"); s.set_defaults(f=cmd_research_follows)
     s = rs.add_parser("add-raw", help="add items from JSONL files (one item per line)"); s.add_argument("--day"); s.add_argument("files", nargs="+"); s.set_defaults(f=cmd_research_add_raw)

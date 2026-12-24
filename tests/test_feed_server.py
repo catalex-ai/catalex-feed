@@ -269,6 +269,22 @@ class ServerTest(unittest.TestCase):
             running = self.req("GET", "/api/jobs", profile=p)[1]
             self.assertEqual(sorted(j["id"] for j in running), sorted([j1["job"], j3["job"]]))
 
+    def test_run_progress_says_what_a_running_refresh_is_doing(self):
+        p = self.saved()
+        with self.patched():
+            self.req("POST", "/api/job", {"kind": "refresh", "day": DAY}, profile=p)
+            argv = self.popen[0][0]
+            sid = argv[argv.index("--session-id") + 1]
+            with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": home}):
+                f = Path(home) / "projects" / "repo" / f"{sid}.jsonl"
+                f.parent.mkdir(parents=True)
+                f.write_text(json.dumps({"timestamp": "2026-12-24T16:00:00Z", "message": {"content": [
+                    {"type": "tool_use", "id": "1", "name": "WebSearch", "input": {"query": "q"}}]}}) + "\n")
+                r = self.req("GET", f"/api/run?day={DAY}", profile=p)[1]
+                self.assertEqual(r["activity"]["lines"][0]["text"], "Searching the web for “q”")
+                self.assertNotIn("activity", self.req("GET", "/api/run?day=2026-12-01", profile=p)[1])
+            self.block.set()
+
     def test_run_progress(self):
         store.run_state("2026-12-01", root=self.root, started="2026-12-01T09:00:00+00:00", round=2, note="round 1 done")
         status, r = self.req("GET", "/api/run?day=2026-12-01", profile=self.saved())[:2]
@@ -788,6 +804,42 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(code, 409)
         self.assertIn("is still going", r["error"])
         self.assertEqual(self.popen, [])
+
+    def test_continue_and_repair(self):
+        p, sid = self.profile(), "no-such-session-0000"
+        start = lambda mode: self.req("POST", "/api/job", {"kind": "refresh", "mode": mode}, profile=p)
+        last = lambda: self.req("GET", "/api/run/last", profile=p)[1]
+        with self.patched(), mock.patch.object(fs.failures, "_processes", return_value=""):
+            self.assertEqual(last()["state"], "none")
+            self.assertEqual(start("continue")[0], 409)
+            self.run_json(started=self.iso(60), session=sid)
+            self.assertEqual((last()["can_continue"], start("repair")[0]), (True, 409))
+            self.assertEqual(start("sideways")[0], 400)
+            self.block.set()
+            code, j = start("continue")
+            self.assertEqual((code, j.get("day"), j.get("mode")), (200, DAY, "continue"), j)
+            self.assertIn(f"/research continue --day {DAY}", self.popen[0][0][-1])
+            env, argv = self.popen[0][1]["env"], self.popen[0][0]
+            self.assertEqual(env["FEED_SESSION"], argv[argv.index("--session-id") + 1])
+            self.wait_job(j["id"], p)
+            self.run_json(started=self.iso(60), ended=self.iso(1), session=sid)
+            fs.failures.fail(DAY, "source|rss|A", "timed out", root=self.root)
+            self.assertTrue(last()["can_repair"])
+            code, j = start("repair")
+            self.assertIn(f"/research repair --day {DAY}", self.popen[1][0][-1])
+            self.wait_job(j["id"], p)
+
+    def test_a_run_that_dies_says_why(self):
+        p = self.profile()
+        self.procs = [FakeProc("", rc=1, err="API Error: no connection", block=self.block)]
+        with self.patched(), mock.patch.object(fs.failures, "_processes", return_value=""):
+            j = self.req("POST", "/api/job", {"kind": "refresh", "day": DAY}, profile=p)[1]
+            self.run_json(started=self.iso(0), session=self.popen[0][1]["env"]["FEED_SESSION"])
+            self.block.set()
+            self.assertEqual(self.wait_job(j["id"], p)["status"], "error")
+        last = self.req("GET", "/api/run/last", profile=p)[1]
+        self.assertEqual((last["state"], last["can_continue"]), ("interrupted", True))
+        self.assertIn("no connection", last["why"])
 
     def test_refresh_allowed_after_end_or_when_stale(self):
         p = self.profile()

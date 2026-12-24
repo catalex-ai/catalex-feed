@@ -3,7 +3,7 @@
 "use strict";
 
 // ---------------------------------------------------------------- small helpers
-const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, accountsHtml, accountsNeedYou,
+const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, runChoices, activityHtml, accountsHtml, accountsNeedYou,
   readState, readKey, readBook, researchVersion, draftVersion } = window.FeedUtil;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -288,7 +288,7 @@ function paintEmpty() {
   if ($(".empty", el) && !S.cards.feed.length && (el.dataset.going === "1") !== going) render("feed");
 }
 function showRunning() {
-  paintMarks(); paintEmpty();
+  paintMarks(); paintEmpty(); markRefresh();
   const kind = S.tab === "follow" ? "followmore" : S.tab === "feed" ? "refresh" : null;
   const j = kind && Object.values(S.jobs).find(x => x.kind === kind);
   const top = $("#top"), run = $("#running");
@@ -311,7 +311,7 @@ async function restoreJobs() {
     const id = raw.id || raw.job; if (!id || S.jobs[id]) continue;
     const key = String(raw.key || "");
     const kind = raw.kind || key.split(":")[0];
-    const j = { id, kind, started: raw.started, day: raw.day, platform: raw.platform || (kind === "dig" ? key.split(":")[1] : undefined),
+    const j = { id, kind, started: raw.started, day: raw.day, mode: raw.mode, platform: raw.platform || (kind === "dig" ? key.split(":")[1] : undefined),
       target: raw.topic_id || raw.target };
     S.jobs[id] = j;
     if (kind === "refresh" || kind === "followmore") watch(j, r => afterLong(kind, r));
@@ -981,13 +981,35 @@ function afterDig(j, r) {
   load("feed");
 }
 
-async function longJob(kind) {
+// How the last run went: a dot on refresh when it can be continued or repaired, and the choices behind it.
+let lastRun = null;
+async function loadLastRun() {
+  if (!TOKEN) return null;
+  try { lastRun = await api("/api/run/last"); } catch { lastRun = null; }     // an older server: only Start
+  markRefresh();
+  return lastRun;
+}
+function markRefresh() {
+  const busy = Object.values(S.jobs).some(x => x.kind === "refresh");
+  $("#refresh").classList.toggle("needs-you", S.tab === "feed" && !busy && !!lastRun && (lastRun.can_continue || lastRun.can_repair));
+}
+async function askRun() {
+  const c = runChoices(await loadLastRun());
+  $("#runTitle").textContent = c.title; $("#runText").textContent = c.text;
+  $("#runButtons").innerHTML = c.buttons.map((b, i) => `<button class="done needs-net${i ? " second" : ""}" data-act="${b.act}">${esc(b.label)}</button>`).join("");
+  $("#runSheet").setAttribute("aria-label", c.title);
+  openSheet("#runSheet");
+}
+async function longJob(kind, mode) {
   const running = Object.values(S.jobs).find(x => x.kind === kind);
   if (running) return;
-  const j = await startJob(kind === "refresh" ? { kind, day: utcDay() } : { kind }, {});
+  const j = await startJob(kind === "refresh" ? mode ? { kind, mode } : { kind, day: utcDay() } : { kind }, mode ? { mode } : {});
   if (j) watch(j, r => afterLong(kind, r));
 }
-function afterLong(kind, r) {
+async function afterLong(kind, r) {
+  const l = kind === "refresh" ? await loadLastRun() : null;
+  if (l && l.can_continue && !(r && r.status === "stopped")) { toast("The run stopped early", "Tap refresh to continue it"); return load("feed"); }
+  if (l && l.can_repair && !failed(r) && !stopped(r)) { toast(`Finished, but ${l.failed} part${l.failed === 1 ? "" : "s"} failed`, "Tap refresh to repair"); return load("feed"); }
   if (failed(r)) toast(`${kind === "refresh" ? "The research run" : "Find more"} stopped${r.error ? `: ${r.error}` : ""}`);
   else if (r && r.status === "stopped") toast("Stopped");
   else if (r && r.note) toast(r.note);
@@ -1027,7 +1049,7 @@ function progressHtml(r) {
       + `<p class="gbar" role="img" aria-label="${n} of ${tgt} strong stories for ${esc(name(p))}"><span style="width:${Math.min(100, Math.round(n / tgt * 100))}%"></span></p></div>`;
   }).join("");
   const notes = (r.notes || []).slice(0, 4);
-  return `<h3 class="sec">Steps</h3><ol class="steps">${steps}</ol>${side}`
+  return `${activityHtml(r.activity)}<h3 class="sec">Steps</h3><ol class="steps">${steps}</ol>${side}`
     + `<h3 class="sec">Strong stories so far</h3>${goals}<p class="progline" style="margin-top:2px">${esc(String(st.total || 0))} stories found, ${esc(String(st.judged || 0))} judged. A story counts as strong once it clears the bar for that platform.</p>`
     + `<h3 class="sec">Collected so far: ${esc((r.posts_total || 0).toLocaleString())} posts</h3>${ptable}`
     + (notes.length ? `<h3 class="sec">What happened</h3><ul class="prognotes">${notes.map(n => `<li><time>${esc(hhmm(n.at))}</time>${esc(n.text)}</li>`).join("")}</ul>` : "");
@@ -1051,13 +1073,14 @@ async function pollProgress() {
   if (r) {
     const L = r.limits || {};
     const h = r.elapsed_hours ?? (Date.now() / 1000 - j.started) / 3600;
-    const finished = !live || r.ended;
-    $("#progTitle").textContent = finished ? "Research finished" : "Research in progress";
-    $("#progLine").textContent = r.started == null
+    const fixing = j.mode === "repair", finished = !live || (r.ended && !fixing);
+    $("#progTitle").textContent = finished ? "Research finished" : fixing ? "Repairing the run" : "Research in progress";
+    $("#progLine").textContent = fixing && live ? `Started at ${hhmm(j.started)}. ${r.to_repair == null ? "" : r.to_repair ? `${r.to_repair} failed part${r.to_repair === 1 ? "" : "s"} left.` : "Nothing left to retry: finishing up."}`
+      : r.started == null
       ? `Started at ${hhmm(j.started)}. Getting set up…`
       : `Started at ${hhmm(r.started)}, ${elapsed(h)} so far${L.hours && !finished ? `. It stops by ${L.hours} h at the latest.` : "."}`;
     const tb = $("#progTime");
-    tb.hidden = !(L.hours > 0) || !!finished;
+    tb.hidden = !(L.hours > 0) || !!finished || fixing;
     if (L.hours > 0) $("i", tb).style.width = `${Math.min(100, Math.round(h / L.hours * 100))}%`;
     $("#progBody").innerHTML = progressHtml(r);
   }
@@ -1369,8 +1392,10 @@ document.addEventListener("click", e => {
     case "refresh":
       if (S.tab === "follow") return longJob("followmore");
       if (Object.values(S.jobs).some(x => x.kind === "refresh")) return openProgress();
-      return needsNet() || openSheet("#runSheet");      // a run takes up to an hour: ask first
+      return needsNet() || askRun();      // a run takes hours: ask first
     case "run-done": closeSheets(); return longJob("refresh");
+    case "run-continue": closeSheets(); return longJob("refresh", "continue");
+    case "run-repair": closeSheets(); return longJob("refresh", "repair");
     case "process":
       closeSheets();
       api("/api/doc?name=research-process").then(d => { $("#docBody").innerHTML = rich(d.md); openSheet("#docSheet"); $("#docSheet").scrollTop = 0; })
@@ -1537,8 +1562,8 @@ async function collections() {
   }
   $("#ttl").textContent = S.arch[S.tab] ? "Archived" : TITLES[S.tab];
 }
-function loadAll() { load("feed"); if (S.tab !== "feed") load(S.tab); restoreJobs(); Q.replay(); }
-loadStatus();
+function loadAll() { load("feed"); if (S.tab !== "feed") load(S.tab); restoreJobs(); loadLastRun(); Q.replay(); }
+loadStatus(); loadLastRun();
 chips("saved"); chips("follow"); showMe(); netState(); paintFit(); setTab("feed"); collections();
 if (!TOKEN) askKey(); else if (!profile) openProfiles(true); else restoreJobs();
 if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch {} }

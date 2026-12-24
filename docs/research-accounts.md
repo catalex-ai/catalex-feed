@@ -35,6 +35,8 @@ News sites, RSS feeds and GitHub's trending repos need no account.
 
 5. Check the list it prints at the end: ✓ is signed in. The app's **Status** tab shows the same, with when you last signed in, when research last fetched something from the site, and when it last used the account. On the Mac, its buttons open the same window for one site. From the phone you can only look.
 
+   The last row is the Lark login that newsletters are read with (optional). It ends on the day shown; to renew it, run `lark-cli auth login` in Terminal.
+
 Nobody else types the passwords. Claude never sees or asks for them; the session stays in that Chrome profile on this Mac.
 
 LinkedIn starts switched off. To turn it on, copy `config/research-sources.json` into `config/` in your data folder and take `linkedin` out of `off_platforms`.

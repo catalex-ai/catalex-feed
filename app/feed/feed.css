@@ -197,6 +197,7 @@ svg.brand.web{color:var(--mute)}
 .field input::placeholder{color:var(--faint)}
 .sheet .done{margin-top:12px;width:100%;padding:12px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:500}
 .sheet .done:disabled{opacity:.4}
+.sheet .done.second{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .sheet .stoprun{background:transparent;color:#C8452F;border:1px solid currentColor}
 .sheet .stoprun.armed{background:#C8452F;color:#fff;border-color:#C8452F}
 .progline{color:var(--mute);margin:0 4px 12px;line-height:1.45}
@@ -235,6 +236,8 @@ svg.brand.web{color:var(--mute)}
 .goal .gbar span{display:block;height:100%;min-width:2px;background:var(--accent);border-radius:3px}
 .goal.met .gbar span{background:var(--ink)}
 .prognotes{list-style:none;padding:0;margin:0 4px 8px;display:grid;gap:10px}
+.prognotes.now{gap:6px}.prognotes.now li{display:flex;gap:10px;align-items:baseline}.prognotes.now time{flex:none;font-variant-numeric:tabular-nums}.prognotes.now li:first-child span{font-weight:500}
+.progline.warn{color:#C8452F}
 .prognotes li{line-height:1.4;overflow-wrap:anywhere;font-size:14px}.prognotes time{display:block;color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){.steps .s-active .mk{animation:none;border-top-color:var(--accent)}}
 button.running{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
@@ -475,8 +478,8 @@ body.offline .needs-net{opacity:.4}
 .gradenote{margin:10px 0 0!important;font-size:13px;line-height:1.45}
 
 /* status: the research accounts */
-[data-tab].needs-you{position:relative}
-[data-tab].needs-you::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#C8452F}
+[data-tab].needs-you,#refresh.needs-you{position:relative}
+[data-tab].needs-you::after,#refresh.needs-you::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#C8452F}
 .side [data-tab].needs-you::after{top:50%;right:14px;margin-top:-4px}
 .acct-intro{color:var(--mute);font-size:14px;line-height:1.5;padding:0 4px}
 .acct-intro code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}

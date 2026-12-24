@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut, offPlatforms } from "./lock.mjs";
+import { noteCapture } from "./failures.mjs";
 import { signedInAnywhere, recordAccount } from "./accounts.mjs";
 import { SITES, parseCount, rateLimitSignal, replyLikes, trendTag, median, igCode, xPostTime, xNewsUrl } from "./sites.mjs";
 
@@ -608,10 +609,16 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { pos, o } = parseArgs(process.argv.slice(2)), page = pos[0] === "page";
+  const what = { cmd: pos[0], platform: page ? "web" : pos[1], url: page ? pos[1] : pos[2], day: o.day || new Date().toISOString().slice(0, 10),
+    opts: Object.fromEntries(["news", "profile", "scroll", "max", "trending"].filter(k => o[k] != null).map(k => [k, o[k]])) };
+  let last = "";                                  // the last thing said is the reason, if it fails
+  const say = console.error; console.error = (...a) => { last = a.join(" "); say(...a); };
+  const done = code => { noteCapture(what, code, last); process.exit(code); };
   // A page that never answers must not hold the platform lock: one list, item or page capture gets
   // 4 minutes, then it exits (the lock goes stale with the process; Playwright closes its browser).
-  if (["list", "item", "page"].includes(process.argv[2])) {
-    setTimeout(() => { console.error("capture took over 4 minutes: gave up"); process.exit(4); }, 240_000).unref();
+  if (["list", "item", "page"].includes(what.cmd)) {
+    setTimeout(() => { console.error("capture took over 4 minutes: gave up"); done(4); }, 240_000).unref();
   }
-  main().then(c => process.exit(c), e => { console.error(String((e && e.message) || e).split("\n")[0]); process.exit(4); });
+  main().then(done, e => { console.error(String((e && e.message) || e).split("\n")[0]); done(4); });
 }
