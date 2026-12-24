@@ -45,7 +45,15 @@ A lot of people asked me if they could use it too, so here it is.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png"><img src="docs/images/how-it-works-light.png" alt="Posts from X, LinkedIn, Instagram, Reddit, Substack, RSS, newsletters, GitHub and the web go through five steps: sweep, map, dig, check and rank. The result is a stack of cards on your phone." width="100%"></picture>
 
-The agents are Claude Code, running on your own computer with your own Claude plan. There's no server of mine in the middle, and I can't see your feed. The long version is in [docs/how-it-works.md](docs/how-it-works.md).
+You own your feed. Everything it needs is in this repo, and it runs standalone on your own computer. The agents are Claude Code, on your own Claude plan.
+
+### The full run
+
+This is what happens after you tap **Start research**. The label on each step is who does it: plain code, or a Claude model.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/full-run-dark.png"><img src="docs/images/full-run-light.png" alt="The full run in four parts. 1, Collect: start from RSS, newsletters, GitHub trending and news panels, sweep each platform, then map posts into stories. 2, Dig, for 3 to 6 rounds and up to 3 hours: read the linked pages, update the stories, find the gaps, chase them, and repeat. 3, Rank: a formula scores each story and builds your feed. 4, Open: flip a card and ask about it, or create a draft and have it verified." width="100%"></picture>
+
+Want to change how it works? The details for each agent are in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Supported platforms
 
