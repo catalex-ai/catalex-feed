@@ -10,7 +10,7 @@ Then there's the hype. Every new product gets its own cycle, and for a week it's
 
 So I decided to build my own.
 
-Keeping up properly takes about 3 hours of scrolling. Now AI agents spend those 3 hours for me. They go through X, Instagram, Reddit, Substack, newsletters, GitHub and the web, work out what's actually new, and turn it into a stack of cards on my phone.
+Keeping up properly takes about 3 hours of scrolling. Now AI agents spend those 3 hours for me. They go through X, LinkedIn, Instagram, Reddit, Substack, newsletters, GitHub and the web, work out what's actually new, and turn it into a stack of cards on my phone.
 
 I use it every day. I scroll for about 10 minutes, get most of my updates, and then the cards run out and I get on with my day. Turns out a feed can just end.
 
@@ -89,7 +89,7 @@ The first feed is empty, because nobody has doomscrolled for you yet. A full run
 | Want | Do |
 |---|---|
 | The feed on your phone | Tailscale: [docs/phone.md](docs/phone.md) |
-| X, Instagram, Reddit and Substack | Sign in spare accounts: [docs/research-accounts.md](docs/research-accounts.md) |
+| X, LinkedIn, Instagram, Reddit and Substack | Sign in spare accounts: [docs/research-accounts.md](docs/research-accounts.md) |
 | Reel transcripts and voice notes | `brew install yt-dlp ffmpeg` and `uv tool install --python 3.13 mlx-whisper` (Apple silicon) |
 | Drafts that sound like you | Fill in `voice.md` in your data folder |
 
