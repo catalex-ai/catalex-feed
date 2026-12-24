@@ -156,9 +156,11 @@ function accountsHtml({ accounts = [], login = null, local = false }) {
   const busy = !!login && login.status === "running";
   const time = t => (t && when(t)) || "Never";
   const row = a => {
-    const mine = login && login.platform === a.platform ? login : null, open = busy && mine;
+    const mine = login && login.platform === a.platform ? login : null, fresh = busy && mine && a.state === "signed_in" && Date.parse(a.last_checked) / 1000 > login.started;
+    const open = busy && mine && !fresh;
     const label = a.state === "signed_in" ? "Check sign-in" : a.state === "signed_out" ? "Sign in again" : "Sign in";
-    const note = open ? "Finish signing in, in the Chrome window on this Mac. It closes by itself."
+    const note = fresh ? "You're in. Chrome is closing, which can take up to half a minute."
+      : open ? "Finish signing in, in the Chrome window on this Mac. It closes by itself."
       : mine && mine.status === "error" && a.state !== "signed_in" ? mine.error || "The sign-in didn't finish."
       : a.off ? "Switched off, so research doesn't read it. docs/research-accounts.md says how to turn it on." : "";
     return `<article class="acct">

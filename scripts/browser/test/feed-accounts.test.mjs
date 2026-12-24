@@ -46,3 +46,11 @@ test("the dot: something signed out, or nothing signed in at all", () => {
 test("an old failure isn't shown once the account is signed in", () => {
   assert.doesNotMatch(page([acc("x", "signed_in")], { login: { platform: "x", status: "error", error: "closed" } }), /closed/);
 });
+
+test("signed in shows at once, while Chrome is still closing", () => {
+  const login = { platform: "x", status: "running", started: Date.parse("2026-12-24T14:00:00Z") / 1000 };
+  const h = at => page([acc("x", "signed_in", { last_checked: at })], { login });
+  assert.match(h("2026-12-24T14:01:00Z"), /class="acct-state ok">Signed in</);
+  assert.match(h("2026-12-24T14:01:00Z"), /Chrome is closing/);
+  assert.match(h("2026-12-24T13:00:00Z"), /Signing in…/);      // an older check: this one isn't done yet
+});

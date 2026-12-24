@@ -29,7 +29,7 @@ def states(root: Path) -> list:
         r = recs[p]
         if not browser:
             return "none"
-        if p in out:
+        if p in out and not (r.get("signed_in") and (r.get("last_checked") or "") > str(out[p])):
             return "signed_out"
         if r.get("signed_in"):
             return "signed_in"

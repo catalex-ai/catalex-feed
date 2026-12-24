@@ -51,6 +51,14 @@ class StatesTest(unittest.TestCase):
         (self.root / "credentials" / "signed-out.json").write_text('{"x": "2026-12-24T10:00:00Z"}')
         self.assertEqual(self.states()["x"], "signed_out")
 
+    def test_a_newer_sign_in_beats_an_older_sign_out(self):
+        (self.root / "credentials").mkdir()
+        (self.root / "credentials" / "signed-out.json").write_text('{"x": "2026-12-24T10:00:00.000Z"}')
+        save(self.root, "x", signed_in=True, last_checked="2026-12-24T09:00:00.000Z")
+        self.assertEqual(self.states()["x"], "signed_out")
+        save(self.root, "x", signed_in=True, last_checked="2026-12-24T11:00:00.000Z")
+        self.assertEqual(self.states()["x"], "signed_in")
+
     def test_a_sign_in_never_finished_is_not_signed_out(self):
         save(self.root, "x", signed_in=False, last_checked="C")
         self.assertEqual(self.states()["x"], "none")

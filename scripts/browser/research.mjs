@@ -54,14 +54,15 @@ async function login() {
     const { name, login: url, hint } = ACCOUNTS[site], at = sites.length > 1 ? `[${i + 1}/${sites.length}] ` : "";
     if (closed()) { result[site] = "closed"; continue; }
     try {
-      if (await isSignedIn(site, page)) { result[site] = "already"; log(`${at}${name}: already signed in.`); continue; }
+      if (await isSignedIn(site, page)) { result[site] = "already"; recordSignIn(site, "already"); log(`${at}${name}: already signed in.`); continue; }
       if (closed()) { result[site] = "closed"; continue; }
       found.add(site);
       skip = false;
       log(`${at}${name}: sign in in the Chrome window.${process.stdin.isTTY ? " Press Enter here to skip it." : ""}${hint ? "\n      " + hint : ""}`);
       await page.goto(url, { waitUntil: "domcontentloaded" });
       result[site] = await waitForSignIn({ done: () => signedInAnywhere(site, ctx), skipped: () => skip, closed, timeout: WAIT_MIN * 60_000 });
-      if (result[site] === "ok") { log(`      ${name}: signed in.`); await sleep(2000); }     // let the site finish saving
+      // Note it now, not after Chrome closes: that can take half a minute, and the app is waiting to show it.
+      if (result[site] === "ok") { recordSignIn(site, "ok"); log(`      ${name}: signed in.`); await sleep(2000); }     // let the site finish saving
     } catch (e) {
       result[site] = closed() ? "closed" : "error";
       if (!closed()) log(`      ${name}: ${String(e.message || e).split("\n")[0]}`);
@@ -69,13 +70,12 @@ async function login() {
   }
 }
 
-// After Chrome has closed and saved its cookies: give research the new session and note it for the Status tab.
+// After Chrome has closed and saved its cookies: give research the new session.
 function save() {
   for (const [site, r] of Object.entries(result)) {
     if (r === "ok" || r === "already") {
       refreshCopy(site);
       markSignedOut(site, false);
-      recordSignIn(site, r);
     } else if (found.has(site)) recordAccount(site, { signed_in: false, last_checked: now() });
   }
 }
