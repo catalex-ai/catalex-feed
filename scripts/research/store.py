@@ -1409,7 +1409,7 @@ def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
                                 .get(x, x.capitalize()) for x in ps)
     steps = [
         {"key": "sweep", "title": "Sweep every platform for today's stories",
-         "done": swept, "detail": (f"{len(plats)} platforms: {nice(plats)}" if plats else "Starting the platform sweeps")
+         "done": swept, "detail": (f"{len(plats)} platform{'' if len(plats) == 1 else 's'}: {nice(plats)}" if plats else "Starting the platform sweeps")
                                    + (f". Skipped: {nice(skipped_p)}" if skipped_p else "")},
         {"key": "map", "title": "Group posts into stories and judge each one",
          "done": mapped and judged >= len(topics) > 0,
@@ -1421,7 +1421,7 @@ def run_progress(day: str, root: Path = None, notes: int = 6) -> dict:
          "done": stopped and (rnd or 0) >= 1,
          "detail": (f"Round {rnd} of up to {R}" + (f" (at least {limits['min_rounds']})" if limits.get("min_rounds") else "")
                     + f", {len(agents.get('topic') or {})} story researchers so far") if (rnd or 0) >= 1 else
-                   f"Up to {R} rounds" if R else "After the first pass",
+                   f"Up to {R} round{'' if R == 1 else 's'}" if R else "After the first pass",
          "rounds": rounds},
         {"key": "follows", "title": "Suggest accounts worth following", "done": bool(followed), "detail": ""},
         {"key": "rank", "title": "Re-check how posts are growing, then rank",

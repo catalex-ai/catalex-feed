@@ -16,12 +16,14 @@ Standard library only.
 from __future__ import annotations
 
 import hmac
+import errno
 import json
 import os
 import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -1142,7 +1144,22 @@ def magic_name(ts: str):
         return None
 
 
+def port_free(host: str, port: int) -> bool:
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+        except OSError as e:
+            if e.errno == errno.EADDRINUSE:
+                return False
+            raise
+    return True
+
+
 def serve(host: str = None, port: int = 8788):
+    if port and not port_free(host or "127.0.0.1", port):
+        raise SystemExit(f"Port {port} is already in use. The feed may be running in another window: use that one, "
+                         f"or stop it first. To run on another port: ./feed serve --port {port + 1}")
     tok = token()
     names, url = [], None
     if host is None:

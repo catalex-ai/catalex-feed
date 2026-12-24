@@ -241,7 +241,10 @@ button.running{font:inherit;color:inherit;background:none;border:0;padding:0;cur
 .sheet .cancel{width:100%;margin-top:4px;padding:12px;border-radius:14px;color:var(--mute);font-size:15px}
 .sheet .howlink{font-size:13px;text-decoration:underline;padding:6px}
 .doc{font-size:14px;line-height:1.5}
-.doc pre{overflow-x:auto;font-size:9.5px;line-height:1.25;background:var(--bg);padding:10px;border-radius:10px}
+.doc strong,.doc b{color:inherit}
+.doc code{background:var(--bg)}
+.doc pre code{background:none;padding:0;font-size:inherit}
+.doc pre{overflow-x:auto;white-space:pre;font-size:9.5px;line-height:1.25;background:var(--bg);padding:10px;border-radius:10px}
 .doc table{display:block;overflow-x:auto;border-collapse:collapse;font-size:12.5px}
 .doc th,.doc td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;min-width:90px}
 .sheet .hint{font-size:13px;color:var(--mute);margin:10px 4px 0}
@@ -374,6 +377,7 @@ button.running{font:inherit;color:inherit;background:none;border:0;padding:0;cur
 .more{align-self:center;display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;color:var(--mute);font-size:14.5px}
 .empty{padding:56px 24px;text-align:center;color:var(--mute);font-size:15px;line-height:1.5}
 .empty b{display:block;font-weight:500;color:var(--ink);font-size:17px;margin-bottom:6px}
+.empty .go{display:block;margin:20px auto 0;padding:0 26px;height:48px;border-radius:24px;background:var(--ink);color:var(--bg);font-weight:500;font-size:16px}
 body.offline .needs-net{opacity:.4}
 
 /* desktop: Instagram-web shell, flip opens a second page */

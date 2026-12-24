@@ -55,7 +55,7 @@ Spawn each one with the **Agent tool** as `subagent_type: "general-purpose"` wit
 ### 1. Start
 
 1. `./feed research run --day D --start --rounds R --min-rounds M --hours H --topic-agents N`. It records `{started, limits, round: 0}` in `run.json`. Every later `./feed research run --day D` prints `elapsed_hours`; check it against the hour limit before each step.
-2. `node scripts/browser/capture.mjs sync`: refresh each platform's copy of the signed-in profile.
+2. `node scripts/browser/capture.mjs sync`: refresh each platform's copy of the signed-in profile. **If it says no research accounts are signed in yet**, this is a web-only run: treat x, linkedin, instagram, reddit and substack as switched off everywhere below (no agents, searches, captures or X news panel for them), start only the `web-news` agent, and say in the end report which accounts would add more. Such a run can't reach 30 stories per platform, so a `SHORT` count is no reason for another round.
 3. Sign-in: in a session with a person, `node scripts/browser/research.mjs status` first. From the phone you can't run it; a signed-out site shows up as exit 2 (`is signed out`) on its first capture, and that platform is skipped.
 4. `./feed research status --day D`: note the item count before the run.
 

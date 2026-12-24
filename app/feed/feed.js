@@ -282,8 +282,13 @@ function watch(job, done) {
 const failed = r => r && ["error", "failed", "gone", "timeout"].includes(r.status);
 const stopped = r => !!r && r.status === "stopped";      // stopped by the reader or by the laptop: nothing new was written
 
+// An empty feed says what's going on: how to start, or that a run is under way.
+function paintEmpty() {
+  const el = $(LIST.feed), going = Object.values(S.jobs).some(x => x.kind === "refresh");
+  if ($(".empty", el) && !S.cards.feed.length && (el.dataset.going === "1") !== going) render("feed");
+}
 function showRunning() {
-  paintMarks();
+  paintMarks(); paintEmpty();
   const kind = S.tab === "follow" ? "followmore" : S.tab === "feed" ? "refresh" : null;
   const j = kind && Object.values(S.jobs).find(x => x.kind === kind);
   const top = $("#top"), run = $("#running");
@@ -626,7 +631,8 @@ function followCard(c) {
 
 // ---------------------------------------------------------------- lists
 const EMPTY = {
-  feed: ["Nothing here yet", "Tap refresh to collect today's posts."],
+  going: ["The research is running", "Your stories will show up here when it's done. You can close this page; just keep the Mac awake.", "See how it's going"],
+  feed: ["Nothing here yet", "Start the research and today's stories will show up here.", "Start research"],
   saved: ["Nothing saved yet", "Tap the bookmark on a feed card to keep it for a post."],
   follow: ["No one new to follow", "Find more to get the next 20 accounts."],
   archive: ["Nothing archived", "Tap Archive on a post, or swipe an account sideways, to archive it."],
@@ -714,14 +720,16 @@ async function loadMore() {
   finally { S.feedLoading = false; watchMore(); }
 }
 
-const emptyHtml = (t, b) => `<div class="empty"><b>${esc(t)}</b>${esc(b)}</div>`;
+const emptyHtml = (t, b, go) => `<div class="empty"><b>${esc(t)}</b>${esc(b)}${go ? `<button class="go needs-net" data-act="refresh">${esc(go)}</button>` : ""}</div>`;
 const LIST = { feed: "#feedList", saved: "#savedList", follow: "#followList" };
 
 function render(tab) {
   const el = $(LIST[tab]); const cards = S.cards[tab];
   if (!cards.length) {
     const fitEmpty = tab === "feed" && S.fit && !S.arch.feed ? [`Nothing for ${name(S.fit)} yet`, "No story in the feed fits it. Pick All to see everything."] : null;
-    el.innerHTML = emptyHtml(...(fitEmpty || (S.arch[tab] ? EMPTY.archive : EMPTY[tab]))); return;
+    const going = tab === "feed" && Object.values(S.jobs).some(x => x.kind === "refresh");
+    el.dataset.going = going ? "1" : "";
+    el.innerHTML = emptyHtml(...(fitEmpty || (S.arch[tab] ? EMPTY.archive : going ? EMPTY.going : EMPTY[tab]))); return;
   }
   if (tab === "feed") {
     el.innerHTML = feedHtml(cards, null);
@@ -880,7 +888,7 @@ function researchReady(id) {
 function openSheet(id) {
   $("#scrim").hidden = false;
   const s = $(id); s.classList.add("on");
-  setTimeout(() => ($(".pick, .person, input", s) || $("button", s))?.focus(), 60);
+  setTimeout(() => ($(".pick, .person, input", s) || $("button", s))?.focus({ preventScroll: true }), 60);
 }
 function closeSheets(force) {
   if (!force && $("#profileSheet").classList.contains("on") && !profile) return;
