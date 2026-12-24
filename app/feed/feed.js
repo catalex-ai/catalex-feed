@@ -1,4 +1,4 @@
-/* Today in AI: the research feed page. No build step. Talks to the feed server's /api. */
+/* ScrollSitter: the research feed page. No build step. Talks to the feed server's /api. */
 (() => {
 "use strict";
 

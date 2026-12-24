@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""catalex-feed: your own research feed. ./feed help
+"""ScrollSitter: your own research feed. ./feed help
 
 The app lives in this repo. Everything it collects, and every key, lives in a separate data folder
-(FEED_DATA, by default ../catalex-feed-data), so this repo can stay public. Standard library only.
+(FEED_DATA, by default ../scrollsitter-data), so this repo can stay public. Standard library only.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def cmd_init(a):
     if not (store.ROOT / ".git").exists():
         subprocess.run(["git", "init", "-q", "-b", "main", str(store.ROOT)], check=True)
         print("It's a git repo now. To back it up, give it a PRIVATE remote, then run ./feed sync:\n"
-              f"  cd {store.ROOT} && gh repo create catalex-feed-data --private --source . --remote origin")
+              f"  cd {store.ROOT} && gh repo create scrollsitter-data --private --source . --remote origin")
     print("Next: ./feed doctor")
 
 
@@ -582,7 +582,7 @@ def cmd_research_sources(a):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="feed", description="Your own research feed")
     sp = p.add_subparsers(dest="cmd")
-    s = sp.add_parser("init", help="set up the data folder (FEED_DATA, default ../catalex-feed-data)"); s.set_defaults(f=cmd_init)
+    s = sp.add_parser("init", help="set up the data folder (FEED_DATA, default ../scrollsitter-data)"); s.set_defaults(f=cmd_init)
     s = sp.add_parser("doctor", help="check what this machine has and what's missing"); s.set_defaults(f=cmd_doctor)
     s = sp.add_parser("serve", help="serve the feed to this machine and, through Tailscale, your phone")
     s.add_argument("--host", help="bind this address instead (testing); skips Tailscale Serve")

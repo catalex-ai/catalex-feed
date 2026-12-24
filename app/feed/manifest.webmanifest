@@ -1,6 +1,6 @@
 {
-  "name": "Today in AI",
-  "short_name": "Today in AI",
+  "name": "ScrollSitter",
+  "short_name": "ScrollSitter",
   "description": "The day's AI research feed: scroll, flip, save for a post.",
   "start_url": "./",
   "scope": "./",

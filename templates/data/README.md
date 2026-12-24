@@ -1,6 +1,6 @@
-# catalex-feed-data
+# scrollsitter-data
 
-The private half of [catalex-feed](https://github.com/catalex-ai/catalex-feed): everything it collected and everything that's personal. **Keep this repo private.**
+The private half of [ScrollSitter](https://github.com/catalex-ai/scrollsitter): everything it collected and everything that's personal. **Keep this repo private.**
 
 | Where | What |
 |---|---|
