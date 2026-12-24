@@ -1,0 +1,14 @@
+# The app only. Everything it collects, and every key, lives in the data folder (../catalex-feed-data).
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+.env*
+.claude/settings.local.json
+
+# In case someone points FEED_DATA at this repo
+/research/
+/credentials/
+/data/
+/voice.md
+/skills/

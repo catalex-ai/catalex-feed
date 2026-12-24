@@ -1,0 +1,168 @@
+{
+  "rss": [
+    {
+      "name": "Techmeme",
+      "url": "https://techmeme.com/feed.xml"
+    },
+    {
+      "name": "Hacker News",
+      "url": "https://hnrss.org/frontpage"
+    },
+    {
+      "name": "Google News AI",
+      "url": "https://news.google.com/rss/search?q=AI+when:1d&hl=en-US&gl=US&ceid=US:en"
+    },
+    {
+      "name": "The Verge AI",
+      "url": "https://theverge.com/rss/ai-artificial-intelligence/index.xml"
+    },
+    {
+      "name": "Wired AI",
+      "url": "https://www.wired.com/feed/tag/ai/latest/rss"
+    },
+    {
+      "name": "MIT Technology Review AI",
+      "url": "https://technologyreview.com/topic/artificial-intelligence/feed"
+    },
+    {
+      "name": "Ars Technica",
+      "url": "https://feeds.arstechnica.com/arstechnica/technology-lab"
+    },
+    {
+      "name": "OpenAI",
+      "url": "https://openai.com/news/rss.xml"
+    },
+    {
+      "name": "Google DeepMind",
+      "url": "https://deepmind.google/blog/rss.xml"
+    },
+    {
+      "name": "Google AI blog",
+      "url": "https://blog.google/technology/ai/rss/"
+    },
+    {
+      "name": "Hugging Face",
+      "url": "https://huggingface.co/blog/feed.xml"
+    },
+    {
+      "name": "arXiv cs.AI",
+      "url": "https://rss.arxiv.org/rss/cs.AI"
+    },
+    {
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/"
+    },
+    {
+      "name": "Latent Space",
+      "url": "https://latent.space/feed"
+    },
+    {
+      "name": "Import AI",
+      "url": "https://importai.substack.com/feed"
+    },
+    {
+      "name": "One Useful Thing",
+      "url": "https://www.oneusefulthing.org/feed"
+    },
+    {
+      "name": "Ben's Bites",
+      "url": "https://bensbites.com/feed"
+    },
+    {
+      "name": "The Rundown AI",
+      "url": "https://therundown.ai/feed"
+    }
+  ],
+  "browser_news": [
+    {
+      "name": "Anthropic news",
+      "url": "https://www.anthropic.com/news",
+      "platform": "rss"
+    },
+    {
+      "name": "Anthropic engineering",
+      "url": "https://www.anthropic.com/engineering",
+      "platform": "rss"
+    },
+    {
+      "name": "TechCrunch AI",
+      "url": "https://techcrunch.com/category/artificial-intelligence/",
+      "platform": "rss"
+    },
+    {
+      "name": "VentureBeat AI",
+      "url": "https://venturebeat.com/category/ai/",
+      "platform": "rss"
+    }
+  ],
+  "seeds": {
+    "x": [
+      "https://x.com/home",
+      "https://x.com/search?q=#aiagents%20min_faves%3A1000%20since%3A{since}&f=top",
+      "https://x.com/search?q=#claudecode%20min_faves%3A1000%20since%3A{since}&f=top",
+      "https://x.com/search?q=#aitools%20min_faves%3A1000%20since%3A{since}&f=top",
+      "https://x.com/search?q=(claude%20code%20OR%20codex)%20min_faves%3A1000%20since%3A{since}&f=top",
+      "https://x.com/search?q=(agent%20skill%20OR%20mcp%20OR%20%22open%20sourced%22)%20min_faves%3A1000%20since%3A{since}&f=top",
+      "https://x.com/search?q={q}%20min_faves%3A200%20since%3A{since}&f=top"
+    ],
+    "linkedin": [
+      "https://www.linkedin.com/feed/",
+      "https://www.linkedin.com/search/results/content/?keywords={q}&datePosted=%22past-24h%22&sortBy=%22relevance%22"
+    ],
+    "instagram": [
+      "https://www.instagram.com/",
+      "https://www.instagram.com/explore/",
+      "https://www.instagram.com/explore/tags/aiagents/",
+      "https://www.instagram.com/explore/tags/claudecode/",
+      "https://www.instagram.com/explore/tags/aitools/",
+      "https://www.instagram.com/explore/tags/{tag}/"
+    ],
+    "reddit": [
+      "https://www.reddit.com/r/LocalLLaMA/top/?t=day",
+      "https://www.reddit.com/r/OpenAI/top/?t=day",
+      "https://www.reddit.com/r/ClaudeAI/top/?t=day",
+      "https://www.reddit.com/r/singularity/top/?t=day",
+      "https://www.reddit.com/r/MachineLearning/top/?t=day",
+      "https://www.reddit.com/r/artificial/top/?t=day",
+      "https://www.reddit.com/r/ChatGPT/top/?t=day",
+      "https://www.reddit.com/search/?q={q}&sort=top&t=week"
+    ],
+    "substack": [
+      "https://substack.com/leaderboard/technology/trending",
+      "https://substack.com/notes",
+      "https://substack.com/search/{q}?searching=all_posts"
+    ]
+  },
+  "newsletter_senders": [
+    "bensbites.com",
+    "therundown.ai",
+    "joinsuperhuman.ai",
+    "importai.substack.com",
+    "latent.space",
+    "oneusefulthing.org",
+    "gethalfbaked.com"
+  ],
+  "limits": {
+    "linkedin": 15,
+    "x_follows": 15,
+    "instagram_follows": 15,
+    "reddit_follows": 10,
+    "substack_follows": 10
+  },
+  "_linkedin": "LinkedIn has two entry points only: the news panel beside the feed (capture.mjs list linkedin https://www.linkedin.com/feed/ --news; the feed's own posts are never read) and content search, with {q} taken from linkedin_search_terms, the day's newsletter stories and the news panel's headlines.",
+  "linkedin_search_terms": [
+    "AI agents",
+    "Claude Code",
+    "OpenAI",
+    "Anthropic",
+    "AI coding",
+    "LLM",
+    "generative AI"
+  ],
+  "_entry_points": "Every run starts from: the newsletters (a Lark mailbox, if one is set up), GitHub trending (./feed research github), X's Today's News panel (capture.mjs list x https://x.com/home --news), LinkedIn's news panel, and the search memory (./feed research leads: hashtags, searches and accounts that found material on earlier days). {q} is a search term, {tag} a hashtag without #, {since} the day 3 days back.",
+  "_follows": "The research accounts follow on X and Instagram, join subreddits on Reddit and subscribe (free) on Substack, so their own feeds carry the right people: capture.mjs follow <platform>, at most limits.<platform>_follows a day, ~100K followers or more (Substack 75K). Each follow browses the page and waits like a person. The only action the research browser takes.",
+  "off_platforms": [
+    "linkedin"
+  ],
+  "_off_platforms": "Platforms with no research account signed in yet: capture.mjs refuses them at once (no browser), and the run spawns no agent for them. Remove a platform here once its account is signed in (LinkedIn is off by default: it's the strictest about automation)."
+}

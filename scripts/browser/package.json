@@ -1,0 +1,9 @@
+{
+  "name": "catalex-feed-browser",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "playwright-core": "1.57.0"
+  }
+}

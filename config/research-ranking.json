@@ -1,0 +1,137 @@
+{
+  "_formula": "See scripts/research/rank.py. Recency first: fresh = (fresh_offset_hours / (age + fresh_offset_hours)) ^ gravity, zero past max_age_hours. Reach only has to be decent: quality = reach / (reach + saturation), cut below decency_floor. decency_floor 0.3 is about 100K views on X.",
+  "weights": {
+    "views": 1.0,
+    "reposts": 1.0,
+    "comments": 1.0,
+    "likes": 0.5,
+    "bookmarks": 1.5,
+    "quotes": 1.5,
+    "top_reply_likes": 0.5
+  },
+  "ref": {
+    "x": {
+      "views": 100000,
+      "reposts": 500,
+      "comments": 200,
+      "likes": 2000,
+      "bookmarks": 300,
+      "quotes": 100,
+      "top_reply_likes": 300
+    },
+    "linkedin": {
+      "reposts": 50,
+      "comments": 100,
+      "likes": 500,
+      "top_reply_likes": 30
+    },
+    "instagram": {
+      "views": 200000,
+      "comments": 300,
+      "likes": 10000,
+      "top_reply_likes": 1000
+    },
+    "reddit": {
+      "comments": 100,
+      "likes": 1000,
+      "top_reply_likes": 300
+    },
+    "substack": {
+      "comments": 50,
+      "likes": 300
+    },
+    "github": {
+      "likes": 300
+    }
+  },
+  "decency_floor": 0.3,
+  "saturation": 1.0,
+  "fresh_offset_hours": 6,
+  "gravity": 1.5,
+  "cross_platform_boost": 0.5,
+  "max_age_hours": 72,
+  "_story": "Story score (rank.story_parts): sqrt(virality * audience) * event freshness per platform * angle * references * momentum. Windows are hours per kind of story, stretched per platform by platform_lifespan.",
+  "best_items": 3,
+  "outlier": {
+    "from_ratio": 1.0,
+    "max_boost": 0.5,
+    "baseline_from": 2.0
+  },
+  "windows_hours": {
+    "breaking": 12,
+    "conference": 12,
+    "launch": 24,
+    "funding": 24,
+    "regulation": 48,
+    "opinion": 48,
+    "report": 72,
+    "explainer": 72,
+    "evergreen": 720,
+    "default": 36
+  },
+  "platform_lifespan": {
+    "x": 1,
+    "linkedin": 2,
+    "instagram": 2
+  },
+  "audience_unknown": 0.67,
+  "angle_missing": 0.3,
+  "references": {
+    "1": 0.6,
+    "2": 0.8,
+    "3": 1.0
+  },
+  "confidence": {
+    "confirmed": 1.0,
+    "unconfirmed": 0.85,
+    "hoax": 0.0
+  },
+  "momentum": {
+    "min": 0.85,
+    "max": 1.25,
+    "fading_below": 0.01,
+    "min_minutes": 15,
+    "revive_percentile": 0.8
+  },
+  "archive_factor": 2.0,
+  "learn_strength": 0.2,
+  "type_nudge": 0.05,
+  "per_platform": 30,
+  "bar": 0.12,
+  "evergreen_share": 0.3,
+  "reply_now": {
+    "max_age_hours": 4,
+    "min_followers": 100000
+  },
+  "fresh_shape": 3,
+  "fresh_weight": 3,
+  "resurge": {
+    "_why": "An evergreen subject, or news older than min_age_days, that is talked about more than a typical news story (median story virality is about 0.2) is news again. Raise min_buzz to make that rarer.",
+    "hours": 48,
+    "min_buzz": 0.5,
+    "min_authors": 3,
+    "post_quality": 0.3,
+    "window_kind": "opinion",
+    "min_age_days": 2
+  },
+  "evergreen_factor": 0.35,
+  "_tuned": "Three rounds against Opus grades of two days' editions. Settled: fresh_weight 3, evergreen_factor 0.35, resurge min_age_days 2 / min_buzz 0.5, lifespan linkedin 2 and instagram 2 (both judges: Instagram needs about twice X's lifespan; LinkedIn stories 3-4 days old fell off a cliff at 1.5). audience_power and live_boost made no measurable difference: left off.",
+  "audience_power": 1,
+  "live_boost": 0,
+  "live_hours": 48,
+  "grade": {
+    "_why": "The card shows relevance = 1 + log10(raw score) / decades, between 0 and 1: every 1/decades lower is ten times less relevant (with 5, every 0.2). Ranking uses the raw score; this only changes what is shown.",
+    "decades": 5
+  },
+  "trending": {
+    "boost": 0.5,
+    "positions": 10,
+    "top": 5,
+    "weights": {
+      "position": 0.6,
+      "checks": 0.3,
+      "top": 0.1
+    }
+  },
+  "_signals": "From last30days-skill, TrendRadar and xai-org/x-algorithm. X counts a reply or quote above a repost: quotes 1.5, comments (replies) 1.0, reposts 1.0 (was 1.5), likes 0.5; raising replies past 1.0 scored 0.001 worse against the Opus grades. top_reply_likes 0.5: the likes on a post's most-liked reply. outlier.baseline_from 2: a post with twice its account's usual (median) views is a breakout. trending: TrendRadar's 0.6 position / 0.3 checks / 0.1 top-5 mix, boost 0.5 (a story at #1 on a list in 10 checks gets x1.5). Untested on graded days yet: no stored day has quotes, reply likes, baselines or list positions."
+}

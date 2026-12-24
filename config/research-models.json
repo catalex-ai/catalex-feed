@@ -1,0 +1,18 @@
+{
+  "extract": "haiku",
+  "check_shot": "haiku",
+  "tag": "haiku",
+  "follow_why": "haiku",
+  "platform_agent": "sonnet",
+  "topic_agent": "sonnet",
+  "flip": "sonnet",
+  "ask": "sonnet",
+  "followmore": "sonnet",
+  "orchestrator": "opus",
+  "mapper": "opus",
+  "create": "opus",
+  "revise": "opus",
+  "verify": "opus",
+  "summarise_page": "haiku",
+  "judge": "sonnet"
+}

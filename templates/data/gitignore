@@ -1,0 +1,16 @@
+# Signed-in Chrome sessions: hundreds of MB, encrypted for this computer only, useless anywhere else.
+credentials/research-browser*/
+credentials/locks/
+credentials/signed-out.json
+
+# Screenshots, reels and page text: about 200 MB a day, and a new run can take them again.
+research/days/*/shots/
+research/days/*/small/
+research/days/*/reels/
+research/days/*/raw/
+research/days/*/shotcheck*
+research/days/*/pages/
+research/follows/
+*.lock
+*.tmp
+.DS_Store

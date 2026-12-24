@@ -1,0 +1,42 @@
+[
+  {
+    "id": "feed",
+    "title": "Feed",
+    "actions": [
+      "open",
+      "read",
+      "article",
+      "save"
+    ]
+  },
+  {
+    "id": "saved",
+    "title": "Saved",
+    "filters": [
+      "x",
+      "linkedin",
+      "instagram"
+    ],
+    "actions": [
+      "open",
+      "article",
+      "create"
+    ]
+  },
+  {
+    "id": "follow",
+    "title": "Follow",
+    "filters": [
+      "x",
+      "linkedin",
+      "instagram",
+      "reddit",
+      "substack"
+    ],
+    "actions": [
+      "open",
+      "followed",
+      "skip"
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Blocks commits that contain anything that looks like a key or token.
+# Turn it on with: git config core.hooksPath scripts/hooks
+PATTERNS='(^|[^A-Za-z0-9_-])(ghp_|gho_|ghu_|ghs_|github_pat_)[A-Za-z0-9_]{20,}|(^|[^A-Za-z0-9_-])sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|xox[abposr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"(client_secret|refresh_token|access_token|api_key|password)"[[:space:]]*:[[:space:]]*"[^"]{8,}"'
+if git diff --cached -U0 --no-color | grep '^+' | grep -Eq "$PATTERNS"; then
+  echo "Commit blocked: something in this change looks like a key or token."
+  git diff --cached -U0 --no-color | grep '^+' | grep -En "$PATTERNS" | cut -c1-120
+  echo "Keys belong in the data folder (credentials/), never in this repo."
+  exit 1
+fi
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --no-banner -q || exit 1
+fi
+exit 0
