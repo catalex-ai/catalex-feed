@@ -765,7 +765,7 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.wait_job(refresh, p)["status"], "done")   # a refresh keeps going on purpose
 
     def test_serve_stops_short_jobs_on_exit(self):
-        srv = mock.Mock()
+        srv = mock.Mock(root=self.root)
         srv.serve_forever.side_effect = KeyboardInterrupt
         with mock.patch.object(fs, "token", return_value=TOK), mock.patch.object(fs, "tailscale_bin", return_value=None), \
                 mock.patch.object(fs, "make_server", return_value=srv), mock.patch.object(fs.signal, "signal"), \

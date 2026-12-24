@@ -150,6 +150,31 @@ function readBook(storage, slot = "feed.read", { now = () => Date.now(), maxAge 
   };
 }
 
-const api = { readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
+// ---- the Status tab
+const ACC_STATE = { signed_in: "Signed in", signed_out: "Signed out", none: "Not signed in", unknown: "Not checked" };
+function accountsHtml({ accounts = [], login = null, local = false }) {
+  const busy = !!login && login.status === "running";
+  const time = t => (t && when(t)) || "Never";
+  const row = a => {
+    const mine = login && login.platform === a.platform ? login : null, open = busy && mine;
+    const label = a.state === "signed_in" ? "Check sign-in" : a.state === "signed_out" ? "Sign in again" : "Sign in";
+    const note = open ? "Finish signing in, in the Chrome window on this Mac. It closes by itself."
+      : mine && mine.status === "error" ? mine.error || "The sign-in didn't finish."
+      : a.off ? "Switched off, so research doesn't read it. docs/research-accounts.md says how to turn it on." : "";
+    return `<article class="acct">
+      <div class="acct-top"><span class="lg">${markOf(a.platform)}</span><h2>${esc(a.name)}</h2>
+        <span class="acct-state ${a.state === "signed_in" ? "ok" : a.state === "signed_out" ? "bad" : ""}">${esc(open ? "Signing in…" : own(ACC_STATE, a.state) ? ACC_STATE[a.state] : "")}</span></div>
+      <dl><div><dt>Last login</dt><dd>${esc(time(a.last_login))}</dd></div><div><dt>Last fetched</dt><dd>${esc(time(a.last_fetched))}</dd></div><div><dt>Last used</dt><dd>${esc(time(a.last_used))}</dd></div></dl>
+      ${note ? `<p class="acct-note">${esc(note)}</p>` : ""}
+      ${local ? `<button class="acct-go needs-net" data-act="login" data-p="${esc(a.platform)}"${busy ? " disabled" : ""}>${label}</button>` : ""}
+    </article>`;
+  };
+  return `<p class="acct-intro">Research reads these sites through accounts you sign in to. Use spare accounts, not your main ones. RSS, GitHub and the web need no account.${local ? "" : " To sign in, open the feed on the Mac, or run <code>./feed login</code> there."}</p>`
+    + accounts.map(row).join("");
+}
+// A dot on the tab: an account in use was signed out, or none has been set up yet.
+const accountsNeedYou = ({ accounts = [] }) => accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
+
+const api = { accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.FeedUtil = api;
 })(this);

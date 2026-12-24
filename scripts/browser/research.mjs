@@ -1,91 +1,119 @@
-// For research runs (list, item, page captures with cropped shots and per-platform locks) use capture.mjs.
-// This file keeps `login`, `status` and `read`.
-// Read-only research browser: signs in, checks sign-ins, reads one page.
-// Opens a visible Chrome window on the research accounts (docs/research-accounts.md),
-// reads pages and prints their text. It never clicks, likes, follows, types or posts.
+// The research accounts' own browser: signs in, checks sign-ins, reads one page.
+// ./feed login runs this. Research runs (list, item and page captures) use capture.mjs.
+// It opens a visible Chrome window and never clicks, likes, follows, types or posts.
 //
 // usage:
-//   node research.mjs login [x|linkedin|instagram|reddit|substack|all]   sign in once; the session is kept
-//   node research.mjs status                             which sites are signed in
+//   node research.mjs login [x|linkedin|instagram|reddit|substack|all]...   no names: every site that isn't switched off
+//   node research.mjs status                             which sites are signed in (opens each one)
 //   node research.mjs read <url> [--scroll N]            print the page's visible text (N scrolls, default 2, max 8)
+// Exit: 0 done, 1 bad arguments, 2 not everything is signed in, 4 error, 75 the window is already open.
 //
 // The session lives in the data folder, credentials/research-browser (never in this repo, and
 // gitignored in the data repo too). The person signs in themselves; this script never sees a password.
 // Delete that folder to sign out everywhere.
 import { chromium } from "playwright-core";
-import { markSignedOut, configDir } from "./lock.mjs";
-import { mkdirSync, chmodSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { acquire, markSignedOut, refreshCopy, configDir, offPlatforms } from "./lock.mjs";
+import { ACCOUNTS, isSignedIn, signedInAnywhere, waitForSignIn, sitesToLogin, recordAccount } from "./accounts.mjs";
+import { mkdirSync, chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
-const SITES = {
-  x: { home: "https://x.com/home", login: "https://x.com/i/flow/login",
-       signedIn: p => p.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().isVisible().catch(() => false) },
-  linkedin: { home: "https://www.linkedin.com/feed/", login: "https://www.linkedin.com/login",
-       signedIn: async p => /linkedin\.com\/feed/.test(p.url()) && await p.locator("nav").first().isVisible().catch(() => false) },
-  instagram: { home: "https://www.instagram.com/", login: "https://www.instagram.com/accounts/login/",
-       signedIn: async p => !/accounts\/login/.test(p.url()) && await p.locator('svg[aria-label="Home"]').first().isVisible().catch(() => false) },
-  reddit: { home: "https://www.reddit.com/", login: "https://www.reddit.com/login/",
-       // The page keeps a login link and a user menu even when signed out, so check the session cookie.
-       signedIn: async p => (await p.context().cookies("https://www.reddit.com")).some(c => c.name === "reddit_session") },
-  substack: { home: "https://substack.com/home", login: "https://substack.com/sign-in",
-       signedIn: async p => (await p.context().cookies("https://substack.com")).some(c => c.name === "substack.lli" && c.value.length > 20) },
-};
-const MAX_SCROLLS = 8;
-
+const MAX_SCROLLS = 8, WAIT_MIN = 10;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const human = (a, b) => sleep(a + Math.random() * (b - a));
 const log = m => console.error(m);
+const now = () => new Date().toISOString();
 
-const [cmd, arg, ...rest] = process.argv.slice(2);
-if (!["login", "status", "read"].includes(cmd) || (cmd === "read" && !arg)) {
-  console.error("usage: node research.mjs login [x|linkedin|instagram|reddit|substack|all] | status | read <url> [--scroll N]");
+const [cmd, ...rest] = process.argv.slice(2);
+if (!["login", "status", "read"].includes(cmd) || (cmd === "read" && !rest[0])) {
+  log("usage: node research.mjs login [x|linkedin|instagram|reddit|substack|all]... | status | read <url> [--scroll N]");
   process.exit(1);
 }
+let sites = [];
+if (cmd === "login") { try { sites = sitesToLogin(rest); } catch (e) { log(e.message); process.exit(1); } }
 
-const profileDir = join(configDir(), "research-browser");
-mkdirSync(profileDir, { recursive: true });
-chmodSync(profileDir, 0o700);
+// One window at a time: Chrome can't open the same browser folder twice.
+const lock = acquire("login");
+if (!lock) { log("A sign-in window is already open. Finish there, or close it and try again."); process.exit(75); }
 
-const ctx = await chromium.launchPersistentContext(profileDir, {
-  channel: "chrome", headless: false, viewport: null,
-  args: ["--disable-blink-features=AutomationControlled"],
-});
-const page = ctx.pages()[0] || await ctx.newPage();
+const browserDir = join(configDir(), "research-browser");
+if (!existsSync(browserDir)) for (const s of Object.keys(ACCOUNTS)) recordAccount(s, { signed_in: false });   // brand new: nothing signed in
+mkdirSync(browserDir, { recursive: true });
+chmodSync(browserDir, 0o700);
 
-async function isSignedIn(name) {
-  await page.goto(SITES[name].home, { waitUntil: "domcontentloaded" });
-  await human(3000, 5000);
-  return SITES[name].signedIn(page);
+let ctx, gone = false, code = 0;
+const result = {};              // site -> ok | already | skipped | closed | timeout | error
+const found = new Set();        // sites seen to be signed out
+
+async function login() {
+  let skip = false;
+  if (process.stdin.isTTY) createInterface({ input: process.stdin }).on("line", () => { skip = true; }).on("SIGINT", () => { gone = true; });
+  const closed = () => gone || !ctx.pages().length;
+  const page = ctx.pages()[0] || await ctx.newPage();
+  for (const [i, site] of sites.entries()) {
+    const { name, login: url, hint } = ACCOUNTS[site], at = sites.length > 1 ? `[${i + 1}/${sites.length}] ` : "";
+    if (closed()) { result[site] = "closed"; continue; }
+    try {
+      if (await isSignedIn(site, page)) { result[site] = "already"; log(`${at}${name}: already signed in.`); continue; }
+      if (closed()) { result[site] = "closed"; continue; }
+      found.add(site);
+      skip = false;
+      log(`${at}${name}: sign in in the Chrome window.${process.stdin.isTTY ? " Press Enter here to skip it." : ""}${hint ? "\n      " + hint : ""}`);
+      await page.goto(url, { waitUntil: "domcontentloaded" });
+      result[site] = await waitForSignIn({ done: () => signedInAnywhere(site, ctx), skipped: () => skip, closed, timeout: WAIT_MIN * 60_000 });
+      if (result[site] === "ok") { log(`      ${name}: signed in.`); await sleep(2000); }     // let the site finish saving
+    } catch (e) {
+      result[site] = closed() ? "closed" : "error";
+      if (!closed()) log(`      ${name}: ${String(e.message || e).split("\n")[0]}`);
+    }
+  }
 }
 
-let code = 0;
+// After Chrome has closed and saved its cookies: give research the new session and note it for the Status tab.
+function save() {
+  for (const [site, r] of Object.entries(result)) {
+    if (r === "ok" || r === "already") {
+      refreshCopy(site);
+      markSignedOut(site, false);
+      recordAccount(site, { signed_in: true, last_checked: now(), ...(r === "ok" ? { last_login: now() } : {}) });
+    } else if (found.has(site)) recordAccount(site, { signed_in: false, last_checked: now() });
+  }
+}
+
+const WHY = { skipped: "skipped", closed: "the window was closed before you signed in", timeout: `no sign-in after ${WAIT_MIN} minutes`, error: "the page didn't open" };
+function report() {
+  const off = offPlatforms(), good = r => r === "ok" || r === "already", left = sites.filter(s => !good(result[s]));
+  log("");
+  for (const s of sites) log(good(result[s]) ? `  ✓ ${ACCOUNTS[s].name}` : `  ✗ ${ACCOUNTS[s].name}: ${WHY[result[s]]}`);
+  if (sites.includes("linkedin") && good(result.linkedin) && off.includes("linkedin")) {
+    log("\nLinkedIn is still switched off for research. To turn it on, see docs/research-accounts.md.");
+  }
+  if (!left.length) return log("\nAll set. The next research run uses these accounts.");
+  code = 2;
+  log(`\nTo sign in to the rest: ./feed login ${left.join(" ")}`);
+  if (sites.length === 1) log(`${ACCOUNTS[left[0]].name}: ${WHY[result[left[0]]]}.`);      // the app shows the last line
+}
+
 try {
-  if (cmd === "status") {
-    const out = {};
-    for (const name of Object.keys(SITES)) out[name] = await isSignedIn(name);
-    console.log(JSON.stringify(out));
-  } else if (cmd === "login") {
-    const names = !arg || arg === "all" ? Object.keys(SITES) : [arg];
-    for (const name of names) {
-      if (!SITES[name]) throw new Error(`unknown site ${name}`);
-      if (await isSignedIn(name)) { markSignedOut(name, false); log(`${name}: already signed in.`); continue; }
-      log(`${name}: sign in in the Chrome window. Waiting up to 5 minutes…`);
-      await page.goto(SITES[name].login, { waitUntil: "domcontentloaded" });
-      const until = Date.now() + 5 * 60_000;
-      let ok = false;
-      while (Date.now() < until) {
-        await sleep(3000);
-        if (!/login|sign-in|flow/.test(page.url()) && await SITES[name].signedIn(page)) { ok = true; break; }
-      }
-      log(ok ? `${name}: signed in, session saved.` : `${name}: not signed in after 5 minutes.`);
-      if (ok) markSignedOut(name, false);
-      if (!ok) code = 2;
+  ctx = await chromium.launchPersistentContext(browserDir, {
+    channel: "chrome", headless: false, viewport: null,
+    args: ["--disable-blink-features=AutomationControlled"],
+  });
+  ctx.on("close", () => { gone = true; });
+  if (cmd === "login") await login();
+  else if (cmd === "status") {
+    const page = ctx.pages()[0] || await ctx.newPage(), out = {};
+    for (const site of Object.keys(ACCOUNTS)) {
+      out[site] = await isSignedIn(site, page);
+      recordAccount(site, { signed_in: out[site], last_checked: now() });
     }
+    console.log(JSON.stringify(out));
   } else {
+    const page = ctx.pages()[0] || await ctx.newPage();
     let scrolls = 2;
     const i = rest.indexOf("--scroll");
     if (i >= 0) scrolls = Math.min(MAX_SCROLLS, Math.max(0, parseInt(rest[i + 1], 10) || 0));
-    await page.goto(arg, { waitUntil: "domcontentloaded" });
+    await page.goto(rest[0], { waitUntil: "domcontentloaded" });
     await human(3000, 5000);
     for (let s = 0; s < scrolls; s++) {
       await page.mouse.wheel(0, 900 + Math.random() * 600);
@@ -96,8 +124,10 @@ try {
   }
 } catch (e) {
   log(String(e.message || e));
-  code = code || 4;
+  code = 4;
 } finally {
-  await ctx.close().catch(() => {});
+  if (ctx) await ctx.close().catch(() => {});
+  try { if (cmd === "login" && code === 0) { save(); report(); } } catch (e) { log(String(e.message || e)); code = 4; }
+  lock.release();
 }
 process.exit(code);

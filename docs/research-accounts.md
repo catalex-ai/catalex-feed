@@ -26,13 +26,14 @@ News sites, RSS feeds and GitHub's trending repos need no account.
 4. Sign in. In Terminal, in the repo:
 
    ```
-   node scripts/browser/research.mjs login all
-   node scripts/browser/capture.mjs sync --fresh
+   ./feed login
    ```
 
-   `login all` opens Chrome and waits up to 5 minutes per site while you sign in (or name one: `login x`). `sync --fresh` hands the new sessions to the research runs.
+   Chrome opens and goes through the sites one by one, waiting up to 10 minutes each while you sign in. Press Enter in Terminal to skip a site, or close the window to stop. Name sites to do only those: `./feed login x reddit`. It leaves out sites that are switched off, unless you name them or use `./feed login all`.
 
-5. Check: `node scripts/browser/research.mjs status` should say `true` for every site.
+   Use the site's own email and password where you can: "Continue with Google" may refuse to work in this window. If Substack emails you a link, copy it into this window instead of clicking it.
+
+5. Check the list it prints at the end: ✓ is signed in. The app's **Status** tab shows the same, with when you last signed in, when research last fetched something from the site, and when it last used the account. On the Mac, its buttons open the same window for one site. From the phone you can only look.
 
 Nobody else types the passwords. Claude never sees or asks for them; the session stays in that Chrome profile on this Mac.
 
@@ -40,6 +41,6 @@ LinkedIn starts switched off. To turn it on, copy `config/research-sources.json`
 
 ## If a platform blocks an account
 
-The run notices a signed-out site and skips it, and the end report says so. Sign in again with `node scripts/browser/research.mjs login <site>`, then `node scripts/browser/capture.mjs sync --fresh`. If X stops a follow, the run stops following for the day.
+The run notices a signed-out site and skips it, and the end report says so. The Status tab gets a red dot. Sign in again there, or with `./feed login <site>`. If X stops a follow, the run stops following for the day.
 
 The accounts the research follows on X and Instagram are listed in `research/following.json` in your data folder.

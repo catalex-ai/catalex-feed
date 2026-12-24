@@ -473,3 +473,23 @@ body.offline .needs-net{opacity:.4}
 .howcalc .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
 .howcalc .eq td{border-top:1px solid var(--line);padding-top:8px;font-weight:600}
 .gradenote{margin:10px 0 0!important;font-size:13px;line-height:1.45}
+
+/* status: the research accounts */
+[data-tab].needs-you{position:relative}
+[data-tab].needs-you::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#C8452F}
+.side [data-tab].needs-you::after{top:50%;right:14px;margin-top:-4px}
+.acct-intro{color:var(--mute);font-size:14px;line-height:1.5;padding:0 4px}
+.acct-intro code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}
+.acct{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-radius:26px;background:var(--card);border:1px solid var(--edge);box-shadow:var(--shadow)}
+.acct-top{display:flex;align-items:center;gap:12px}
+.acct-top .lg{display:grid;place-items:center}
+.acct-top h2{flex:1;font-size:17px;font-weight:500}
+.acct-state{padding:4px 11px;border-radius:999px;font-size:13px;color:var(--mute);border:1px solid var(--line)}
+.acct-state.ok{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.acct-state.bad{color:#C8452F;border-color:currentColor}
+.acct dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.acct dt{color:var(--mute);font-size:12.5px;margin-bottom:2px}
+.acct dd{font-size:14px;font-variant-numeric:tabular-nums}
+.acct-note{color:var(--mute);font-size:13.5px;line-height:1.45}
+.acct-go{align-self:flex-start;min-height:44px;padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14.5px;font-weight:500}
+.acct-go:disabled{opacity:.4}

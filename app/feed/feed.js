@@ -3,7 +3,7 @@
 "use strict";
 
 // ---------------------------------------------------------------- small helpers
-const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd,
+const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, accountsHtml, accountsNeedYou,
   readState, readKey, readBook, researchVersion, draftVersion } = window.FeedUtil;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -755,6 +755,7 @@ function rerenderCard(tab, id) {
 }
 
 async function load(tab = S.tab) {
+  if (tab === "status") return loadStatus();
   const el = $(LIST[tab]);
   if (!profile) return;
   const q = new URLSearchParams({ c: tab });
@@ -781,6 +782,30 @@ async function load(tab = S.tab) {
     else if (e.status === 400 && /profile/i.test(e.message)) openProfiles(true);
     else el.innerHTML = emptyHtml("Can't reach the laptop", navigator.onLine ? "The feed loads from the laptop. Check it's awake and the app is running." : "You're offline and this day isn't saved on this phone yet.");
   }
+}
+
+// ---------------------------------------------------------------- status: the research accounts
+let statusTimer;
+function showStatus(d) {
+  $("#statusList").innerHTML = accountsHtml(d);
+  $$('[data-tab="status"]').forEach(b => b.classList.toggle("needs-you", accountsNeedYou(d)));
+  clearTimeout(statusTimer);        // a window is open on the Mac: watch for it to finish
+  if (d.login && d.login.status === "running") statusTimer = setTimeout(loadStatus, 2500);
+}
+async function loadStatus() {
+  if (!TOKEN) return;
+  try { showStatus(await api("/api/accounts")); }
+  catch (e) {
+    clearTimeout(statusTimer);
+    if (S.tab !== "status") return;
+    $("#statusList").innerHTML = e.status === 403 ? emptyHtml("Open the link with its key", "This page needs the link from the laptop, the one ending in ?t=…")
+      : e.status ? emptyHtml("Can't load the accounts", "Restart ./feed serve on the Mac, then try again.")
+      : emptyHtml("Can't reach the laptop", "Check it's awake and the feed is running.");
+  }
+}
+async function login(platform) {
+  try { showStatus(await api("/api/accounts/login", { platform })); toast(`Opening ${name(platform)} in Chrome`); }
+  catch (e) { toast(e.status ? e.message : "Can't reach the laptop"); }
 }
 
 // ---------------------------------------------------------------- actions
@@ -1280,7 +1305,7 @@ function keyDone() {
 if (TOKEN) { try { $("#manifest").href = "manifest.webmanifest?t=" + encodeURIComponent(TOKEN); } catch {} }
 
 // ---------------------------------------------------------------- tabs, chips, day
-const TITLES = { feed: "Feed", saved: "Saved", follow: "Follow" };
+const TITLES = { feed: "Feed", saved: "Saved", follow: "Follow", status: "Status" };
 function setTab(id) {
   S.tab = id;
   $$(".view").forEach(v => v.classList.toggle("on", v.id === id));
@@ -1288,10 +1313,10 @@ function setTab(id) {
   const arch = !!S.arch[id];
   $("#ttl").textContent = arch ? "Archived" : TITLES[id];
   $$(".feed-only").forEach(b => b.hidden = id !== "feed" || arch);
-  $("#refresh").hidden = id === "saved" || arch;
+  $("#refresh").hidden = id === "saved" || id === "status" || arch;
   $('[data-act="followmore"]').hidden = S.arch.follow;
   const ab = $("#archBtn");
-  ab.hidden = id === "saved";
+  ab.hidden = id === "saved" || id === "status";
   ab.setAttribute("aria-pressed", String(arch));
   ab.setAttribute("aria-label", arch ? `Back to ${TITLES[id]}` : "Show archived");
   $("use", ab).setAttribute("href", arch ? "#i-unarchive" : "#i-archive");
@@ -1352,6 +1377,7 @@ document.addEventListener("click", e => {
         .catch(() => toast("Couldn't load it. Restart the feed on the laptop?"));
       return;
     case "close": return closeSheets();
+    case "login": return login(a.dataset.p);
     case "followmore": return longJob("followmore");
     case "archive-view": return setArchived(!S.arch[S.tab]);
     case "fit-menu": return openFit();
@@ -1512,6 +1538,7 @@ async function collections() {
   $("#ttl").textContent = S.arch[S.tab] ? "Archived" : TITLES[S.tab];
 }
 function loadAll() { load("feed"); if (S.tab !== "feed") load(S.tab); restoreJobs(); Q.replay(); }
+loadStatus();
 chips("saved"); chips("follow"); showMe(); netState(); paintFit(); setTab("feed"); collections();
 if (!TOKEN) askKey(); else if (!profile) openProfiles(true); else restoreJobs();
 if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch {} }

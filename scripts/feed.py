@@ -52,7 +52,7 @@ def cmd_init(a):
         subprocess.run(["git", "init", "-q", "-b", "main", str(store.ROOT)], check=True)
         print("It's a git repo now. To back it up, give it a PRIVATE remote, then run ./feed sync:\n"
               f"  cd {store.ROOT} && gh repo create scrollsitter-data --private --source . --remote origin")
-    print("Next: ./feed doctor")
+    print("Next: ./feed doctor, then ./feed login if you want X, Instagram, Reddit and Substack too")
 
 
 def cmd_serve(a):
@@ -102,8 +102,9 @@ def cmd_doctor(a):
     row((CODE / "scripts/browser/node_modules/playwright-core").is_dir(), "browser packages", "npm ci --prefix scripts/browser", True)
     chrome = Path("/Applications/Google Chrome.app").exists() or bool(shutil.which("google-chrome"))
     row(chrome, "Google Chrome", "install Google Chrome", True)
-    row((_config_dir(store) / "research-browser").is_dir(), "research accounts signed in at least once",
-        "node scripts/browser/research.mjs login all   (docs/research-accounts.md)")
+    from research import accounts
+    row(any(s["state"] == "signed_in" for s in accounts.states(store.ROOT)),
+        f"research accounts: {accounts.summary(store.ROOT)}", "optional: ./feed login   (docs/research-accounts.md)")
     from feed_server import tailscale_bin
     row(bool(tailscale_bin()), "tailscale (opens the feed on your phone)", "docs/phone.md; without it the feed opens on this machine only")
     tools = [t for t in ("yt-dlp", "ffmpeg", "mlx_whisper") if not shutil.which(t)]
@@ -115,8 +116,24 @@ def cmd_doctor(a):
         sys.exit(1)
 
 
-def _config_dir(store) -> Path:
-    return Path(os.environ.get("FEED_CONFIG_DIR") or store.ROOT / "credentials")
+def cmd_login(a):
+    """Opens Chrome and goes through the sites one by one while you sign in."""
+    _, store = _research()
+    from research import accounts
+    bad = [s for s in a.sites if s != "all" and s not in accounts.PLATFORMS]
+    if bad:
+        die(f"Unknown site: {', '.join(bad)}. Use {', '.join(accounts.PLATFORMS)} or all.")
+    if not shutil.which("node"):
+        die("This needs Node 20 or newer: brew install node")
+    if not (CODE / "scripts/browser/node_modules/playwright-core").is_dir():
+        die(f"The browser packages are missing. In {CODE}, run: npm ci --prefix scripts/browser")
+    init_data(store.ROOT)
+    try:
+        r = subprocess.run(["node", str(CODE / "scripts/browser/research.mjs"), "login", *a.sites],
+                           env={**os.environ, "FEED_DATA": str(store.ROOT)})
+    except KeyboardInterrupt:
+        sys.exit(130)
+    sys.exit(r.returncode)
 
 
 def cmd_sync(a):
@@ -584,6 +601,8 @@ def main(argv=None):
     sp = p.add_subparsers(dest="cmd")
     s = sp.add_parser("init", help="set up the data folder (FEED_DATA, default ../scrollsitter-data)"); s.set_defaults(f=cmd_init)
     s = sp.add_parser("doctor", help="check what this machine has and what's missing"); s.set_defaults(f=cmd_doctor)
+    s = sp.add_parser("login", help="sign in to the research accounts in a Chrome window (no names: every site that's on)")
+    s.add_argument("sites", nargs="*", metavar="site", help="x, instagram, reddit, substack, linkedin or all"); s.set_defaults(f=cmd_login)
     s = sp.add_parser("serve", help="serve the feed to this machine and, through Tailscale, your phone")
     s.add_argument("--host", help="bind this address instead (testing); skips Tailscale Serve")
     s.add_argument("--port", type=int, default=8788); s.set_defaults(f=cmd_serve)

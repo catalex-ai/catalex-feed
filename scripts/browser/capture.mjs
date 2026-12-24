@@ -20,7 +20,8 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
-import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut } from "./lock.mjs";
+import { REPO, dataRoot, acquire, syncProfile, hasBaseProfile, profileDir, signedOutSites, markSignedOut, offPlatforms } from "./lock.mjs";
+import { settled, recordAccount } from "./accounts.mjs";
 import { SITES, parseCount, rateLimitSignal, replyLikes, trendTag, median, igCode } from "./sites.mjs";
 
 const root = dataRoot;
@@ -88,7 +89,7 @@ const num = s => parseCount((s || "").toString().split(/\s/)[0]);
 async function signedOut(page, platform) {
   const u = page.url();
   if (/\/(login|i\/flow\/login|authwall|checkpoint|accounts\/login|sign-in)/.test(u)) return true;
-  if (platform === "x") return !(await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().isVisible().catch(() => false));
+  if (platform === "x") return !(await settled(page, "x"));      // a slow load is not a sign-out
   return false;
 }
 
@@ -375,12 +376,10 @@ async function main() {
   if (o.news && !(["linkedin", "x"].includes(platform) && cmd === "list")) { console.error("--news is for list linkedin|x <feed url>"); return 1; }
   // A platform switched off in config, or already found signed out, is refused here: no browser opens.
   if (platform !== "web") {
-    let off = [];
-    for (const base of [root(), REPO]) { try { off = JSON.parse(readFileSync(join(base, "config/research-sources.json"), "utf8")).off_platforms || []; break; } catch {} }
-    if (off.includes(platform)) { console.error(`${platform} is switched off (config off_platforms): skip it`); return 2; }
-    if (!hasBaseProfile()) { console.error(`${platform} is signed out (no research accounts yet; sign in with: node scripts/browser/research.mjs login ${platform})`); return 2; }
+    if (offPlatforms().includes(platform)) { console.error(`${platform} is switched off (config off_platforms): skip it`); return 2; }
+    if (!hasBaseProfile()) { console.error(`${platform} is signed out (no research accounts yet; sign in with: ./feed login ${platform})`); return 2; }
     const since = signedOutSites()[platform];
-    if (since) { console.error(`${platform} is signed out (since ${since.slice(0, 16)}; sign in with: node scripts/browser/research.mjs login ${platform})`); return 2; }
+    if (since) { console.error(`${platform} is signed out (since ${since.slice(0, 16)}; sign in with: ./feed login ${platform})`); return 2; }
   }
   const day = o.day || new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.error("--day is YYYY-MM-DD"); return 1; }
@@ -397,6 +396,7 @@ async function main() {
       channel: "chrome", headless: false, viewport: { width: 1280, height: 1000 },
       args: ["--disable-blink-features=AutomationControlled"],
     });
+    if (platform !== "web") recordAccount(platform, { last_used: new Date().toISOString() });
     const page = ctx.pages()[0] || await ctx.newPage();
     if (!bumpLoads(day, platform)) { console.error("load cap reached"); return 3; }
     const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -405,6 +405,10 @@ async function main() {
       text: await page.locator("body").innerText({ timeout: 3000 }).catch(() => "") });
     if (sig) { markLimited(day, platform, sig); console.error(`${platform} is rate limited (${sig}): leave it for today`); return 6; }
     if (await signedOut(page, platform)) { markSignedOut(platform); console.error(`${platform} is signed out`); return 2; }
+    if (platform !== "web") {
+      const at = new Date().toISOString();
+      recordAccount(platform, { signed_in: true, last_checked: at, ...(cmd === "follow" ? {} : { last_fetched: at }) });
+    }
     const S = SITES[platform];
     if (cmd === "follow") {
       const r = await follow(page, platform, handleOf(platform, url), url, day,
