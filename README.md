@@ -228,6 +228,6 @@ python3 -m unittest discover tests
 
 ## License
 
-MIT. Other people's work in here is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+MIT, so it's free to use, change and share.
 
-Made by the people behind [CatalEx](https://catalex.co), who should have been working.
+Made by the people behind [CatalEx](https://catalex.co). We're a lean team, and we want to help you get more out of your life by letting AI do the work that's worth handing over. If that sounds good to you, come say hi.
