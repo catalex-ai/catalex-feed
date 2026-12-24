@@ -54,3 +54,26 @@ test("signed in shows at once, while Chrome is still closing", () => {
   assert.match(h("2026-12-24T14:01:00Z"), /Chrome is closing/);
   assert.match(h("2026-12-24T13:00:00Z"), /Signing in…/);      // an older check: this one isn't done yet
 });
+
+const lark = (state, more = {}) => page([acc("x", "signed_in")], { lark: { state, last_login: null, expires: null, last_fetched: null, found: null, error: null, ...more } });
+
+test("Lark shows its login, when it ends, and the last read", () => {
+  const h = lark("signed_in", { last_login: "2026-12-24T10:00:00Z", expires: "2026-12-31T10:00:00Z", last_fetched: "2026-12-25T10:00:00Z", found: 1 });
+  assert.match(h, /Newsletters \(Lark\)/);
+  assert.match(h, /Login ends<\/dt><dd>31 Dec/);
+  assert.match(h, /Last read<\/dt><dd>25 Dec/);
+  assert.match(h, /found 1 newsletter\./);
+  assert.doesNotMatch(h, /data-p="lark"/);          // signing in happens in Terminal
+});
+
+test("Lark signed out says what to run; a failed read says why, escaped", () => {
+  assert.match(lark("signed_out"), /lark-cli auth login/);
+  assert.match(lark("none"), /[Oo]ptional/);
+  assert.match(lark("signed_in", { error: "<img src=x>" }), /&lt;img src=x&gt;/);
+  assert.doesNotMatch(page([acc("x", "signed_in")]), /Lark/);      // an older server
+});
+
+test("the dot: Lark signed out, but not when it was never set up", () => {
+  const need = state => accountsNeedYou({ accounts: [acc("x", "signed_in")], lark: { state } });
+  assert.deepEqual([need("signed_out"), need("none"), need("signed_in")], [true, false, false]);
+});

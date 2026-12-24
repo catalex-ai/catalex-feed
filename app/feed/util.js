@@ -152,7 +152,21 @@ function readBook(storage, slot = "feed.read", { now = () => Date.now(), maxAge 
 
 // ---- the Status tab
 const ACC_STATE = { signed_in: "Signed in", signed_out: "Signed out", none: "Not signed in", unknown: "Not checked" };
-function accountsHtml({ accounts = [], login = null, local = false }) {
+// Newsletters come through lark-cli's own login, which is made in Terminal and ends on a set day.
+function larkHtml(a) {
+  const time = t => (t && when(t)) || "Never", n = a.found;
+  const note = a.state === "none" ? "Optional: newsletters are read from a Lark mailbox with lark-cli. RSS covers most of them without it."
+    : a.state === "signed_out" ? "The login has ended, so runs skip newsletters. On the Mac, run lark-cli auth login in Terminal."
+    : a.error ? `The last try failed: ${a.error}`
+    : n != null ? `The last read found ${n} newsletter${n === 1 ? "" : "s"}.` : "Newsletters are read at the start of each full run.";
+  return `<article class="acct">
+      <div class="acct-top"><span class="lg">${markOf("newsletter")}</span><h2>Newsletters (Lark)</h2>
+        <span class="acct-state ${a.state === "signed_in" ? "ok" : a.state === "signed_out" ? "bad" : ""}">${esc(own(ACC_STATE, a.state) ? ACC_STATE[a.state] : "")}</span></div>
+      <dl><div><dt>Last login</dt><dd>${esc(time(a.last_login))}</dd></div><div><dt>${a.state === "signed_out" ? "Login ended" : "Login ends"}</dt><dd>${esc((a.expires && when(a.expires)) || "–")}</dd></div><div><dt>Last read</dt><dd>${esc(time(a.last_fetched))}</dd></div></dl>
+      <p class="acct-note">${esc(note)}</p>
+    </article>`;
+}
+function accountsHtml({ accounts = [], login = null, local = false, lark = null }) {
   const busy = !!login && login.status === "running";
   const time = t => (t && when(t)) || "Never";
   const row = a => {
@@ -172,10 +186,10 @@ function accountsHtml({ accounts = [], login = null, local = false }) {
     </article>`;
   };
   return `<p class="acct-intro">Research reads these sites through accounts you sign in to. Use spare accounts, not your main ones. RSS, GitHub and the web need no account.${local ? "" : " To sign in, open the feed on the Mac, or run <code>./feed login</code> there."}</p>`
-    + accounts.map(row).join("");
+    + accounts.map(row).join("") + (lark ? larkHtml(lark) : "");
 }
-// A dot on the tab: an account in use was signed out, or none has been set up yet.
-const accountsNeedYou = ({ accounts = [] }) => accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
+// A dot on the tab: an account in use (or Lark) was signed out, or none has been set up yet.
+const accountsNeedYou = ({ accounts = [], lark = null }) => (!!lark && lark.state === "signed_out") || accounts.some(a => !a.off && a.state === "signed_out") || !accounts.some(a => a.state === "signed_in");
 
 const api = { accountsHtml, accountsNeedYou, readState, readKey, readBook, researchVersion, draftVersion, renderMd, cues, sectionOf, esc, PLAT, BRANDS, MARK_ICON, icon, safeUrl, name, brand, markOf, when, why, versionsHtml };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.FeedUtil = api;

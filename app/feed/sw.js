@@ -1,7 +1,7 @@
 // Offline for the research feed: the page shell, the day's cards and their screenshots.
 // API reads are network-first with the cache as fallback; screenshots are cache-first.
 // POSTs are never cached here: the page queues marks in IndexedDB while offline.
-const SHELL = "feed-shell-v35";
+const SHELL = "feed-shell-v36";
 const DATA = "feed-data-v1";
 const KEEP_DAYS = 7;
 const FILES = ["./", "index.html", "feed.css", "marked.min.js", "purify.min.js", "util.js", "feed.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];

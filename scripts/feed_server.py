@@ -782,7 +782,8 @@ class Handler(BaseHTTPRequestHandler):
                 and not self.headers.get("X-Forwarded-For"))
 
     def accounts(self) -> dict:
-        return {"local": self.on_this_mac(), "accounts": accounts.states(self.root), "login": self.server.logins.last}
+        return {"local": self.on_this_mac(), "accounts": accounts.states(self.root), "login": self.server.logins.last,
+                "lark": accounts.lark(self.root)}
 
     def profile(self) -> str:
         slug = self.headers.get("X-Feed-Profile") or ""

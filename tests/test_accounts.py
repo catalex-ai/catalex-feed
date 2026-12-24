@@ -6,13 +6,14 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_feed_cli import CliTest as _Cli  # noqa: E402
 from test_feed_server import ServerTest as _Server, fs  # noqa: E402
-from research import accounts  # noqa: E402
+from research import accounts, collect  # noqa: E402
 
 cli_feed, cli_fake, server_req = _Cli.feed, _Cli.fake, _Server.req
 del _Cli, _Server           # so their own tests don't run again here
@@ -73,6 +74,63 @@ class StatesTest(unittest.TestCase):
         self.assertEqual(self.states()["x"], "none")
 
 
+def auth(**user):
+    return {"identities": {"user": {"openId": "ou_private", "userName": "Private Name", **user}}}
+
+
+READY = {"status": "ready", "available": True, "tokenStatus": "valid", "grantedAt": "2026-12-24T21:42:47+05:30",
+         "refreshExpiresAt": "2026-12-31T21:42:47+05:30"}
+
+
+class LarkTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def lark(self, status, now="2026-12-25T00:00:00+00:00"):
+        with mock.patch.object(accounts, "_lark_auth", return_value=status):
+            return accounts.lark(self.root, now=datetime.fromisoformat(now))
+
+    def test_signed_in_says_until_when_and_nothing_personal(self):
+        a = self.lark(auth(**READY))
+        self.assertEqual((a["state"], a["last_login"], a["expires"]), ("signed_in", READY["grantedAt"], READY["refreshExpiresAt"]))
+        self.assertNotIn("rivate", json.dumps(a))
+
+    def test_a_token_lark_can_renew_is_still_signed_in(self):
+        a = self.lark(auth(**{**READY, "status": "needs_refresh", "tokenStatus": "needs_refresh"}))
+        self.assertEqual(a["state"], "signed_in")
+
+    def test_past_its_end_is_signed_out(self):
+        self.assertEqual(self.lark(auth(**READY), now="2027-01-01T00:00:00+00:00")["state"], "signed_out")
+        self.assertEqual(self.lark(auth(**{**READY, "status": "expired", "available": False, "tokenStatus": "expired"}))["state"], "signed_out")
+
+    def test_never_set_up_is_not_signed_out(self):
+        self.assertEqual(self.lark(None)["state"], "none")
+        self.assertEqual(self.lark({"identities": {"user": {"status": "missing", "available": False}}})["state"], "none")
+
+    def test_missing_after_it_was_read_once_is_signed_out(self):
+        accounts.record_lark(self.root, 3)
+        self.assertEqual(self.lark({"identities": {"user": {"status": "missing", "available": False}}})["state"], "signed_out")
+
+    def test_a_failed_read_keeps_the_last_good_one_until_a_new_login(self):
+        accounts.record_lark(self.root, 3)
+        good = self.lark(auth(**READY))["last_fetched"]
+        accounts.record_lark(self.root, error="no permission")
+        a = self.lark(auth(**READY))
+        self.assertEqual((a["last_fetched"], a["found"], a["error"]), (good, 3, "no permission"))
+        self.assertIsNone(self.lark(auth(**{**READY, "grantedAt": "2099-01-01T00:00:00+00:00"}))["error"])
+
+    def test_reading_newsletters_leaves_a_record(self):
+        with mock.patch.object(collect, "_senders", return_value=["a.com"]):
+            with mock.patch.object(collect, "_lark", return_value={"messages": []}):
+                collect.newsletters("2026-12-24", root=self.root)
+            self.assertEqual(self.lark(auth(**READY))["found"], 0)
+            with mock.patch.object(collect, "_lark", side_effect=RuntimeError("token expired")), self.assertRaises(RuntimeError):
+                collect.newsletters("2026-12-24", root=self.root)
+        self.assertEqual(self.lark(auth(**READY))["error"], "token expired")
+
+
 class FakeLogin:
     def __init__(self, rc=0, err=""):
         self.rc, self.err, self.returncode, self.gate = rc, err, None, threading.Event()
@@ -95,6 +153,9 @@ class AccountsApiTest(unittest.TestCase):
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
+        lark = mock.patch.object(accounts, "_lark_auth", return_value=auth(**READY))   # never this Mac's own login
+        lark.start()
+        self.addCleanup(lark.stop)
         self.proc = FakeLogin()
         self.addCleanup(self.proc.gate.set)
         p = mock.patch.object(self.srv.logins, "_popen", side_effect=lambda argv: self.argv.append(argv) or self.proc)
@@ -116,6 +177,7 @@ class AccountsApiTest(unittest.TestCase):
     def test_lists_accounts_without_a_reader(self):
         code, d = self.req("GET", "/api/accounts")
         self.assertEqual((code, d["local"], d["login"], len(d["accounts"])), (200, True, None, 5))
+        self.assertEqual(d["lark"]["last_login"], READY["grantedAt"])
 
     def test_login_opens_one_site(self):
         code, d = self.login("reddit")

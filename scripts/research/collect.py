@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from . import store
+from . import accounts, store
 
 UA = "Mozilla/5.0"
 SUMMARY_MAX = 1000
@@ -143,6 +143,18 @@ def _need(data, key, what):
 
 
 def newsletters(day, days=3, root=None) -> int:
+    """Read newsletters from the Lark inbox, and note how it went for the Status tab."""
+    where = root or store.ROOT
+    try:
+        added, found = _newsletters(day, days, root)
+    except RuntimeError as e:
+        accounts.record_lark(where, error=str(e))
+        raise
+    accounts.record_lark(where, found)
+    return added
+
+
+def _newsletters(day, days, root) -> tuple:
     """Read newsletters from the Lark inbox. Only read calls are used (+triage to list,
     +messages --html=false for bodies): nothing marks mail read, moves it or sends.
     Real shapes (lark-cli 1.0.99): +triage -> {messages:[{message_id, from, subject, date}]};
@@ -173,7 +185,7 @@ def newsletters(day, days=3, root=None) -> int:
                 "links": list(dict.fromkeys(LINK_RE.findall(body)))[:60],
                 "author": m.get("from", ""), "source": "newsletter",
             })
-    return store.add_items(day, items, root=root)
+    return store.add_items(day, items, root=root), len(items)
 
 
 TRENDING = "https://github.com/trending?since={since}"
