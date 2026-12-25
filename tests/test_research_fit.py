@@ -26,11 +26,19 @@ class StoryScoreTest(unittest.TestCase):
         t = {"audience": 3, "angle": "a take", "fit": {"x": "news"}}
         self.assertEqual(rank.story_parts(t, [post(views=0)], CFG, NOW)["score"], 0.0)
 
-    def test_audience_weighs_like_virality(self):
+    def test_interest_is_the_finer_scale_and_wins_over_an_old_audience(self):
+        items = [post()]
+        s = lambda **t: rank.story_parts(t, items, CFG, NOW)
+        self.assertAlmostEqual(s(interest=10)["score"], s(audience=3)["score"])
+        self.assertGreater(s(interest=8)["score"], s(interest=6)["score"])
+        self.assertEqual(s(interest=0, audience=3)["score"], 0.0)
+        self.assertEqual((s(interest=8)["interest"], s(audience=3)["interest"]), (8, None))
+
+    def test_interest_counts_in_full_and_virality_square_rooted(self):
         items = [post()]
         hi = rank.story_parts({"audience": 3}, items, CFG, NOW)["score"]
         lo = rank.story_parts({"audience": 1}, items, CFG, NOW)["score"]
-        self.assertAlmostEqual(lo / hi, (1 / 3) ** 0.5, places=3)
+        self.assertAlmostEqual(lo / hi, 1 / 3, places=3)
         self.assertEqual(rank.story_parts({"audience": 0}, items, CFG, NOW)["score"], 0.0)
 
     def test_no_fit_means_zero_for_that_platform(self):
@@ -114,7 +122,7 @@ class StoryScoreTest(unittest.TestCase):
         web_only = [{"platform": "web", "url": "https://example.com/a", "posted_at": NOW.isoformat()}]
         typical = {"virality": 0.4, "audience": 2 / 3, "age_hours": 10}
         p = rank.story_parts({}, web_only, CFG, NOW, typical)
-        self.assertEqual((p["virality"], p["audience"]), (0.4, 2 / 3))
+        self.assertEqual((p["virality"], p["audience"]), (0.4, (2 / 3) ** CFG["audience_power"]))
         self.assertEqual(sorted(p["estimated"]), ["audience", "virality"])
         self.assertGreater(p["score"], 0)
         nothing = rank.story_parts({}, [{"platform": "web"}], CFG, NOW, typical)
@@ -252,9 +260,19 @@ class FeedTest(unittest.TestCase):
         self.assertAlmostEqual(e["parts"]["age_hours"], 24, places=3)    # one day old at the last run
 
     def test_hoax_and_off_audience_stories_are_hidden(self):
-        self._day(DAY, [("a", 500000, {"confidence": "hoax"}), ("b", 500000, {"audience": 0}),
+        self._day(DAY, [("a", 500000, {"confidence": "hoax"}), ("b", 500000, {"audience": 0}), ("z", 500000, {"interest": 0}),
                         ("c", 500000, {})])
         self.assertEqual([c["id"] for c in store.cards("feed", DAY, root=self.root, now=NOW)], ["c"])
+
+    def test_a_day_read_only_from_news_sites_still_ranks_by_interest(self):
+        """News sites show no counts, so nothing that day has a typical virality to borrow."""
+        store.add_items(DAY, [{"url": f"https://news.example/{i}", "platform": "rss", "posted_at": NOW.isoformat()} for i in "ab"], root=self.root)
+        store.save_topics(DAY, [{"id": i, "headline": i, "item_ids": [store.item_id(f"https://news.example/{i}")], "gaps": [],
+                                 "fit": {"x": "news"}, "angle": "t", "interest": n} for i, n in (("a", 3), ("b", 9))], root=self.root)
+        feed = store.build_feed(DAY, root=self.root, now=NOW)
+        self.assertEqual([e["id"] for e in sorted(feed, key=lambda e: e["rank"])], ["b", "a"])
+        self.assertGreater(feed[0]["score"], CFG["bar"])
+        self.assertIn("virality", feed[0]["parts"]["estimated"])
 
     def test_a_story_from_an_earlier_day_ranks_below_new_ones(self):
         yday = "2026-11-30"
@@ -334,7 +352,7 @@ class FeedTest(unittest.TestCase):
         store.set_topics(DAY, [ok], root=self.root, partial=True)
         t = store.load_topics(DAY, root=self.root)[0]
         self.assertEqual((t["audience"], t["fit"], t["kind"]), (2, {"x": "news"}, "launch"))
-        for bad in ({"kind": "gossip"}, {"audience": 5}, {"fit": {"tiktok": "x"}}, {"goal": "like"},
+        for bad in ({"kind": "gossip"}, {"audience": 5}, {"interest": 11}, {"interest": "high"}, {"fit": {"tiktok": "x"}}, {"goal": "like"},
                     {"event_at": "soon"}, {"confidence": "maybe"}):
             with self.assertRaises(ValueError):
                 store.set_topics(DAY, [{**ok, **bad}], root=self.root, partial=True)

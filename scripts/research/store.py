@@ -301,7 +301,7 @@ def _order_for(entries: list, p: str, cfg: dict) -> list:
     return out
 
 
-JUDGED = ("theme", "kind", "event_at", "fit", "audience", "angle", "new_to_add", "feeling", "goal",
+JUDGED = ("theme", "kind", "event_at", "fit", "interest", "audience", "angle", "new_to_add", "feeling", "goal",
           "confidence", "asks")
 
 
@@ -322,12 +322,13 @@ def _typical(topics: list, pool: dict, cfg: dict, now: datetime) -> dict:
             continue
         if rank.measured(items, cfg):
             vs.append(rank.virality(items, cfg, now))
-        if t.get("audience") is not None:
-            auds.append(max(0, min(3, int(t["audience"]))) / 3)
+        if rank.wanted(t) is not None:
+            auds.append(rank.wanted(t))
         ev = rank.event_time(t, items)
         if ev:
             ages.append((now - ev).total_seconds() / 3600)
-    out = {"virality": _median(vs), "audience": _median(auds), "age_hours": _median(ages)}
+    # a day read only from news sites has no counts at all: a usual day's value, or every story scores 0
+    out = {"virality": _median(vs) if vs else cfg.get("virality_unknown", 0.28), "audience": _median(auds), "age_hours": _median(ages)}
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -392,7 +393,7 @@ def build_feed(day: str, limit: int = None, root: Path = None, now: datetime = N
                  "first_seen": min(seen) if seen else None, "lead_id": t.get("lead_id"),
                  "item_ids": t.get("item_ids", []), "research_md": t.get("research_md") or prev.get("research_md"),
                  "added": added, "repeat_of": repeat, "fading": bool(mo.get("fading")),
-                 "hidden": parts["confidence"] == "hoax" or t.get("audience") == 0,
+                 "hidden": parts["confidence"] == "hoax" or rank.wanted(t) == 0,
                  "parts": {k: (round(v, 4) if isinstance(v, float) else
                                {p: round(x, 4) for p, x in v.items()} if isinstance(v, dict) else v)
                            for k, v in parts.items()},
@@ -479,6 +480,20 @@ def _shot_name(shot):
 def _has_shot(day, item, root):
     name = _shot_name(item.get("shot"))
     return bool(name) and (day_dir(day, root) / "shots" / name).is_file()
+
+
+def shotless(day: str, top: int = 30, root: Path = None) -> list:
+    """(topic id, page to photograph) for the best `top` stories that no card can show yet: none of their
+    items has a picture. Social posts are left to the platform's own recapture."""
+    pool, out = load_pool(day, root), []
+    entries = sorted(_read_json(day_dir(day, root) / "feed.json", []), key=lambda e: e.get("rank") or 0)
+    for e in [e for e in entries if not e.get("hidden")][:top]:
+        items = [pool[i] for i in e.get("item_ids", []) if i in pool]
+        page = next((i for i in items if i.get("platform") in ("web", "rss") and _safe_url(i.get("url"))
+                     and i.get("shot_check") != "bad"), None)
+        if page and not any(_has_shot(day, i, root) for i in items):
+            out.append((e["id"], page["url"]))
+    return out
 
 
 def _safe_url(url):
@@ -805,7 +820,7 @@ def _extras(e: dict, view: float, fit: str, items: list, cfg: dict, now: datetim
         "score": round(rank.grade(view, cfg), 2) if parts else None,   # relevance, 0 to 1 (log scale)
         "raw_score": float(f"{view:.4g}") if parts else None,          # exactly as ranked
         "parts": {"virality": parts.get("virality") or 0,
-                  "audience": parts.get("audience") or 0,
+                  "audience": parts.get("audience") or 0, "interest": parts.get("interest"),
                   "angle": (parts.get("angle") or 0) >= 1,
                   "freshness": fresh.get(plat, 0) if plat else 0,
                   "platform": plat,
@@ -1135,7 +1150,7 @@ def mark(collection: str, card_id: str, action: str, platforms: list = None,
 TOPIC_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 TOPIC_KEYS = ("id", "headline", "item_ids", "lead_id", "gaps", "status",
               # the judge's fields (plan: research-feed gap analysis)
-              "theme", "kind", "event_at", "fit", "audience", "angle", "new_to_add", "feeling", "goal",
+              "theme", "kind", "event_at", "fit", "interest", "audience", "angle", "new_to_add", "feeling", "goal",
               "confidence", "asks", "same_as")
 SAME_AS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}:[a-z0-9][a-z0-9-]*$")
 FIT_PLATFORMS = rank.FIT_PLATFORMS
@@ -1161,13 +1176,14 @@ def _clean_judged(t: dict) -> dict:
         bad("confidence", f"is one of {', '.join(CONFIDENCE)}")
     if t.get("event_at") is not None and not rank.parse_time(t["event_at"]):
         bad("event_at", "is a date or ISO time")
-    if t.get("audience") is not None:
-        try:
-            t["audience"] = int(t["audience"])
-        except (TypeError, ValueError):
-            bad("audience", "is 0 to 3")
-        if not 0 <= t["audience"] <= 3:
-            bad("audience", "is 0 to 3")
+    for k, top in (("interest", 10), ("audience", 3)):
+        if t.get(k) is not None:
+            try:
+                t[k] = int(t[k])
+            except (TypeError, ValueError):
+                bad(k, f"is 0 to {top}")
+            if not 0 <= t[k] <= top:
+                bad(k, f"is 0 to {top}")
     if t.get("fit") is not None:
         if not isinstance(t["fit"], dict) or set(t["fit"]) - set(FIT_PLATFORMS):
             bad("fit", f"is platform -> reason for {', '.join(FIT_PLATFORMS)}")

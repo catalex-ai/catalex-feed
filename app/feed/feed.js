@@ -4,7 +4,7 @@
 
 // ---------------------------------------------------------------- small helpers
 const { esc, PLAT, icon, safeUrl, name, brand, markOf, when, why, versionsHtml, renderMd, runChoices, activityHtml, accountsHtml, accountsNeedYou,
-  readState, readKey, readBook, researchVersion, draftVersion } = window.FeedUtil;
+  aboutHtml, readState, readKey, readBook, researchVersion, draftVersion } = window.FeedUtil;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const store = {
@@ -439,8 +439,8 @@ function openScore(k) {
   $("#scoreParts").innerHTML =
       row("Virality", num(p.virality), "a scale",
         (est.has("virality") ? "Its posts show no counts, so this is the day's typical value. " : "") + "How much reach its 3 strongest posts got (views, likes, reposts, replies, quotes, saves, and the likes on the best reply), compared with a good post on the same platform. Higher when a post got far more views than its account usually does.")
-    + row("Audience fit", num(p.audience), "a scale",
-        (est.has("audience") ? "Not judged yet, so this is the day's typical value. " : "") + "How much people who work in tech would care. Something only loosely related scores low however viral it is.")
+    + row("Interest to you", ok(p.interest) ? `${p.interest} of 10` : num(p.audience), "a scale",
+        (est.has("audience") ? "Not judged yet, so this is the day's typical value. " : "") + "How much you'd want this story, judged from About you. Something only loosely related scores low however viral it is." + (ok(p.interest) ? ` It counts as ${num(p.audience)} below.` : ""))
     + row("Freshness", num(p.freshness), "a scale",
         `${age} News like this stays fresh for about ${hrs(p.window_hours)} on ${plat || "this platform"}, then fades fast.`)
     + row("Angle", p.angle ? "Yes" : "No", "yes or no",
@@ -460,7 +460,7 @@ function openScore(k) {
   const w = ok(p.fresh_weight) ? p.fresh_weight : 1;
   const pow = w === 1 ? "" : w === 2 ? "²" : w === 3 ? "³" : ` to the power ${w}`;
   const steps = [
-    ["Virality × audience fit, square-rooted", `√(${num(p.virality)} × ${num(p.audience)})`,
+    ["Virality × interest, square-rooted", `√(${num(p.virality)} × ${num(p.audience)})`,
       ok(p.virality) && ok(p.audience) ? Math.sqrt(p.virality * p.audience) : NaN],
     [w === 1 ? "Freshness" : `Freshness, multiplied in ${w} times`, `${num(p.freshness)}${pow}`, ok(p.freshness) ? Math.pow(p.freshness, w) : NaN],
     ["Angle", p.angle ? "yes" : "none found", p.angle_factor],
@@ -756,6 +756,7 @@ function rerenderCard(tab, id) {
 
 async function load(tab = S.tab) {
   if (tab === "status") return loadStatus();
+  if (tab === "about") return loadAbout();
   const el = $(LIST[tab]);
   if (!profile) return;
   const q = new URLSearchParams({ c: tab });
@@ -783,6 +784,29 @@ async function load(tab = S.tab) {
     else el.innerHTML = emptyHtml("Can't reach the laptop", navigator.onLine ? "The feed loads from the laptop. Check it's awake and the app is running." : "You're offline and this day isn't saved on this phone yet.");
   }
 }
+
+// ---------------------------------------------------------------- about you: who the research is for
+let aboutDirty = false;           // typed but not saved: a reload of the tab must not wipe it
+function showAbout(a) { $("#aboutList").innerHTML = aboutHtml(a); aboutDirty = false; }
+async function loadAbout() {
+  if (!TOKEN || aboutDirty) return;
+  try { const a = await api("/api/about"); if (!aboutDirty) showAbout(a); }
+  catch (e) { $("#aboutList").innerHTML = emptyHtml("Can't open About you", e.message || "Check the laptop is awake and the app is running."); }
+}
+async function saveAbout(body, done) {
+  const buttons = $$("#aboutForm button");
+  buttons.forEach(b => b.disabled = true);
+  try { showAbout(await api("/api/about", body)); toast(done); }
+  catch (e) { toast(e.message || "It wasn't saved. Try again."); buttons.forEach(b => b.disabled = false); }
+}
+document.addEventListener("input", e => { if (e.target.closest && e.target.closest("#aboutForm")) aboutDirty = true; });
+document.addEventListener("submit", e => {
+  if (e.target.id !== "aboutForm") return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  saveAbout({ who: f.get("who"), more: f.get("more"), less: f.get("less"), subjects: f.get("subjects"), ai_sources: f.has("ai_sources") },
+    "Saved. Your next Refresh uses it.");
+});
 
 // ---------------------------------------------------------------- status: the research accounts
 let statusTimer;
@@ -1328,7 +1352,7 @@ function keyDone() {
 if (TOKEN) { try { $("#manifest").href = "manifest.webmanifest?t=" + encodeURIComponent(TOKEN); } catch {} }
 
 // ---------------------------------------------------------------- tabs, chips, day
-const TITLES = { feed: "Feed", saved: "Saved", follow: "Follow", status: "Status" };
+const TITLES = { feed: "Feed", saved: "Saved", follow: "Follow", about: "About you", status: "Status" };
 function setTab(id) {
   S.tab = id;
   $$(".view").forEach(v => v.classList.toggle("on", v.id === id));
@@ -1336,10 +1360,11 @@ function setTab(id) {
   const arch = !!S.arch[id];
   $("#ttl").textContent = arch ? "Archived" : TITLES[id];
   $$(".feed-only").forEach(b => b.hidden = id !== "feed" || arch);
-  $("#refresh").hidden = id === "saved" || id === "status" || arch;
+  const page = id === "status" || id === "about";
+  $("#refresh").hidden = id === "saved" || page || arch;
   $('[data-act="followmore"]').hidden = S.arch.follow;
   const ab = $("#archBtn");
-  ab.hidden = id === "saved" || id === "status";
+  ab.hidden = id === "saved" || page;
   ab.setAttribute("aria-pressed", String(arch));
   ab.setAttribute("aria-label", arch ? `Back to ${TITLES[id]}` : "Show archived");
   $("use", ab).setAttribute("href", arch ? "#i-unarchive" : "#i-archive");
@@ -1402,6 +1427,7 @@ document.addEventListener("click", e => {
         .catch(() => toast("Couldn't load it. Restart the feed on the laptop?"));
       return;
     case "close": return closeSheets();
+    case "about-reset": return confirm("Go back to the starting text? What you wrote here is removed.") && saveAbout({ reset: true }, "Back to the starting text.");
     case "login": return login(a.dataset.p);
     case "followmore": return longJob("followmore");
     case "archive-view": return setArchived(!S.arch[S.tab]);

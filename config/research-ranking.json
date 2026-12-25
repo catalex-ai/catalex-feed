@@ -75,6 +75,7 @@
     "instagram": 2
   },
   "audience_unknown": 0.67,
+  "virality_unknown": 0.28,
   "angle_missing": 0.3,
   "references": {
     "1": 0.6,
@@ -97,7 +98,7 @@
   "learn_strength": 0.2,
   "type_nudge": 0.05,
   "per_platform": 30,
-  "bar": 0.12,
+  "bar": 0.04,
   "evergreen_share": 0.3,
   "reply_now": {
     "max_age_hours": 4,
@@ -115,8 +116,8 @@
     "min_age_days": 2
   },
   "evergreen_factor": 0.35,
-  "_tuned": "Three rounds against Opus grades of two days' editions. Settled: fresh_weight 3, evergreen_factor 0.35, resurge min_age_days 2 / min_buzz 0.5, lifespan linkedin 2 and instagram 2 (both judges: Instagram needs about twice X's lifespan; LinkedIn stories 3-4 days old fell off a cliff at 1.5). audience_power and live_boost made no measurable difference: left off.",
-  "audience_power": 1,
+  "_tuned": "Three rounds against Opus grades of two days' editions. Settled: fresh_weight 3, evergreen_factor 0.35, resurge min_age_days 2 / min_buzz 0.5, lifespan linkedin 2 and instagram 2 (both judges: Instagram needs about twice X's lifespan; LinkedIn stories 3-4 days old fell off a cliff at 1.5). live_boost made no measurable difference: left off. audience_power 2 and bar 0.04 go with the 0 to 10 interest scale: see docs/ranking.md, How the defaults were found.",
+  "audience_power": 2,
   "live_boost": 0,
   "live_hours": 48,
   "grade": {

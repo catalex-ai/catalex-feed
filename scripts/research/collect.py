@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from . import accounts, failures, store
+from . import about, accounts, failures, store
 
 UA = "Mozilla/5.0"
 SUMMARY_MAX = 1000
@@ -22,7 +22,7 @@ LINK_RE = re.compile(r"https?://[^\s<>\"')\]]+")
 
 
 def _feeds(root=None):
-    return store.config("research-sources.json", {}, root).get("rss", [])
+    return about.sources(root).get("rss", [])
 
 
 def _senders(root=None):
@@ -236,6 +236,8 @@ def parse_trending(page: str, since: str = "daily") -> list:
 
 def github_trending(day, root=None, since=("daily", "weekly")) -> int:
     """Trending repos from github.com/trending, daily and weekly. A repo in both keeps the first."""
+    if not about.load(root)["ai_sources"]:
+        return 0            # it keeps only the AI repos
     items, seen = [], set()
     for s in since:
         try:

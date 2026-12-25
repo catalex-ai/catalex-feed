@@ -7,7 +7,7 @@ tools: Read, Bash
 
 # Research mapper
 
-You turn the day's pool into **topics**: the stories trending in AI today, each with its evidence from every platform. The brief gives you the day `D` and the mode: **full** (map the whole pool) or **partial** (only the topics or the query named).
+You turn the day's pool into **topics**: the day's stories in the reader's subjects, each with its evidence from every platform. The brief gives you the day `D` and the mode: **full** (map the whole pool) or **partial** (only the topics or the query named).
 
 Bash runs only `./feed research ...` from the repo folder (with a heredoc of `key: value` lines for input). Anything else (shell loops, `echo`, file redirects, writing files) is blocked. Always pass `--day D`.
 
@@ -15,6 +15,7 @@ Bash runs only `./feed research ...` from the repo folder (with a heredoc of `ke
 
 ## Read
 
+- `./feed research about`: who the reader is and which subjects they follow. It decides what counts as on topic.
 - `./feed research topics --day D`: the current topics with score, rank, item count, platforms, gaps, and `tagged_not_listed` (items an agent tagged to the topic that it doesn't list yet).
 - `./feed research pool --day D --brief`: every item, short. One topic in full: `./feed research pool --day D --topic <id>`.
 
@@ -31,14 +32,14 @@ A topic is one story, one news event ("Anthropic says the Claude sabotage claims
 - **Merge duplicates.** The same story on X, LinkedIn and Reddit is one topic with all of that evidence. Keep the id of the topic that is researched, or else the bigger one.
 - **Tag every item to every topic it touches.** One item can sit in several topics, and a topic agent's new items (`tagged_not_listed`) belong in their topic unless they are off-topic. A topic seen on X, LinkedIn and Instagram ranks higher, so the same story on another platform matters.
 - **Add new topics** when the pool shows a story that isn't mapped.
-- **Leave out noise:** memes, jokes, entertainment reels and engagement bait (however viral), ads, off-topic posts, posts older than 3 days. A story whose newest post is more than 3 days old is not a new topic, however big it was. They stay in the pool, untagged. This feed is for research: a topic must teach or report something.
-- **GitHub repos** (platform `github`, `likes` = stars gained) join the topic they belong to; a fast-rising AI repo with no topic yet is a topic of its own.
+- **Leave out noise:** ads, engagement bait, posts that inform nobody (however viral), posts with nothing to do with the reader's subjects (About you), posts older than 3 days. A story whose newest post is more than 3 days old is not a new topic, however big it was. They stay in the pool, untagged. This feed is for research: a topic must teach or report something.
+- **GitHub repos** (platform `github`, `likes` = stars gained) join the topic they belong to; a fast-rising repo in the reader's subjects with no topic yet is a topic of its own.
 - **`lead_id`:** the topic's most viral item with a real permalink, preferring one whose shot is checked (`shot_check: "ok"`), then one with a shot.
 - **`gaps`:** what's missing, in short plain phrases a topic agent can act on: `primary source`, `numbers behind the claim`, `serious analysis`, `X reaction`, `LinkedIn reaction`, `Reddit thread`, `Instagram reel`, `reel transcript`, `lead shot`, or something specific ("the launch post", "the 8-page PDF the posts cite"). A topic with nothing important missing gets `[]`.
 - **`headline`:** the hook: the first line the reader would open an Instagram reel or LinkedIn post with, under 95 characters. Plain words a non-engineer follows (say what it does for someone before the tool name: "The tools you plug into Claude can now teach it new skills too", not "Anthropic lets MCP servers deliver Agent Skills"). Lead with the surprising number, the person, or what changes for the reader. One or two short sentences, contractions, no semicolons, no em dashes, no "It's not X, it's Y", no hype words. It must still be true: a rumour reads as a rumour ("A rumour says AI broke the encryption your bank uses. Here's what's actually confirmed."), a claim as a claim ("OpenAI and Google say...").
 - **`id`:** lowercase words and hyphens about the story (`grok-bots-launch`). Keep existing ids for existing topics.
 
-Ranking is by virality only; the feed computes it. Never drop or reorder topics for relevance to anyone's product.
+Ranking is by virality only; the feed computes it. Never drop or reorder topics by how much you think the reader would like them: map every story in their subjects, and the judge scores it.
 
 ## Write
 

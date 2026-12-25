@@ -82,7 +82,8 @@ def topic_score(items: list, cfg: dict, now: datetime) -> float:
 # The feed's score. A topic is one news event in a running theme. Its score has parts, each 0 to 1, multiplied:
 #
 #   virality   the best few posts' quality, a post doing far more than its author's following boosted
-#   audience   how well it fits a tech audience (the mapper's 0 to 3). Weighted as much as virality, as
+#   audience   how much this reader wants it (the judge's interest, 0 to 10, against About you; days judged
+#              before that have an audience, 0 to 3). Raised to audience_power, then weighed with virality as
 #              a geometric mean, so it can never lift a story nobody engaged with (virality 0 -> 0)
 #   freshness  from the age of the news event, against a window for its kind, stretched per platform;
 #              raised to fresh_weight, so it counts more than the other parts (latest news matters most)
@@ -271,6 +272,14 @@ def references(items: list) -> int:
     return len(seen)
 
 
+def wanted(topic: dict):
+    """How much the reader wants it, 0 to 1, or None when it isn't judged yet."""
+    for key, top in (("interest", 10), ("audience", 3)):
+        if topic.get(key) is not None:
+            return max(0, min(top, int(topic[key]))) / top
+    return None
+
+
 def story_parts(topic: dict, items: list, cfg: dict, now: datetime, typical: dict = None) -> dict:
     """Every part of the score, for the card's popup and for ranking. A part that can't be measured
     takes the day's typical (median) value from `typical`, and is listed in "estimated"."""
@@ -280,10 +289,8 @@ def story_parts(topic: dict, items: list, cfg: dict, now: datetime, typical: dic
         v = virality(items, cfg, now)
     else:
         v, _ = typical["virality"], estimated.append("virality")
-    aud = topic.get("audience")
-    if aud is not None:
-        a = max(0, min(3, int(aud))) / 3
-    else:
+    a = wanted(topic)
+    if a is None:
         a = typical.get("audience", cfg.get("audience_unknown", 0.67))
         estimated.append("audience")
     a = a ** cfg.get("audience_power", 1.0)         # >1: a loosely related story sinks further
@@ -316,7 +323,7 @@ def story_parts(topic: dict, items: list, cfg: dict, now: datetime, typical: dic
     for p in FIT_PLATFORMS:
         fits = fit is None or bool((fit or {}).get(p))      # not judged yet: counts for all
         per[p] = core * fresh[p] ** cfg.get("fresh_weight", 1.5) * g * r * m * tf if fits else 0.0
-    return {"virality": v, "audience": a, "angle": g, "references": n, "reference_factor": r,
+    return {"virality": v, "audience": a, "interest": topic.get("interest"), "angle": g, "references": n, "reference_factor": r,
             "confidence": conf, "momentum": m, "age_hours": age, "freshness": fresh,
             "trending": tr["score"], "trend_factor": tf, "trend_lists": tr["lists"],
             "phase": ph, "buzz": buzz, "live": live, "estimated": estimated,
